@@ -603,4 +603,4 @@ Security emails, all optional except the first two:
 | Password changed | Password changed or reset |
 | Two-factor changed | TOTP turned on or off |
 | Sign-in from a new device | The first sign-in from a browser or app (by browser/app family and operating system) the account has not used in 180 days. Never for the first device of an account. At most 3 per account per hour. Contains device, IP, country when a trusted proxy reports it (`CF-IPCountry` and similar), method and time, and a link that ends that session after a confirmation click (mail scanners open links, so the link alone never signs anyone out). |
-| Account locked | Once, when wrong passwords reach the lockout threshold |
+| Account locked | Once per lockout window, when wrong passwords from one client IP reach the lockout threshold, or wrong passwords from all IPs reach 5x the threshold |

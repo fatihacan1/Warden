@@ -206,6 +206,13 @@ func (s *Service) ResetPassword(ctx context.Context, tok, newPassword string, me
 			return err
 		}
 		if !u.EmailVerified() {
+			// A second factor enrolled before the address was proven belongs
+			// to whoever squatted it, not to the inbox owner resetting now.
+			if u.MFAEnabled() {
+				if err := tx.DisableTOTP(ctx, uid); err != nil {
+					return err
+				}
+			}
 			if err := tx.MarkEmailVerified(ctx, uid, time.Now()); err != nil {
 				return err
 			}
@@ -226,6 +233,7 @@ func (s *Service) ResetPassword(ctx context.Context, tok, newPassword string, me
 	}
 	s.markRevoked(ctx, revoked...)
 	s.Lockout.Reset(ctx, lockoutKey("pwd", rec.Email))
+	s.Lockout.Reset(ctx, lockoutKey("pwd-src", rec.Email+"|"+meta.IP))
 	s.audit(ctx, uid, "user.password_reset", meta, nil)
 	return nil
 }

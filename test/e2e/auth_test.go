@@ -177,16 +177,34 @@ func TestAccountLockout(t *testing.T) {
 	c := newClient(t)
 	email := randEmail()
 	c.signUp(email, pw)
+
+	// One source guessing locks only itself: the owner signing in from
+	// elsewhere is not locked out by a stranger.
+	attacker := newClient(t)
 	for i := range 5 {
-		// Different IPs: lockout is per account, not per source.
-		cl := newClient(t)
-		if r := cl.do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": fmt.Sprintf("guess-%d-xxxx", i)}, ""); r.Status != 401 {
+		if r := attacker.do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": fmt.Sprintf("guess-%d-xxxx", i)}, ""); r.Status != 401 {
 			t.Fatalf("attempt %d: %d", i, r.Status)
 		}
 	}
-	r := c.do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": pw}, "")
+	r := attacker.do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": pw}, "")
 	if r.Status != 429 || r.Header.Get("Retry-After") == "" {
-		t.Fatalf("expected lockout with Retry-After even for the right password, got %d", r.Status)
+		t.Fatalf("expected the guessing source to be locked even for the right password, got %d", r.Status)
+	}
+	if r := c.do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": pw}, ""); r.Status != 200 {
+		t.Fatalf("owner locked out by another source's failures: %d %s", r.Status, r.Body)
+	}
+
+	// Guesses spread over many sources still lock the account (5x threshold).
+	email2 := randEmail()
+	c.signUp(email2, pw)
+	for i := range 25 {
+		if r := newClient(t).do("POST", "/v1/auth/signin", map[string]string{"email": email2, "password": fmt.Sprintf("guess-%d-xxxx", i)}, ""); r.Status != 401 {
+			t.Fatalf("distributed attempt %d: %d", i, r.Status)
+		}
+	}
+	r = newClient(t).do("POST", "/v1/auth/signin", map[string]string{"email": email2, "password": pw}, "")
+	if r.Status != 429 || r.Header.Get("Retry-After") == "" {
+		t.Fatalf("expected account-wide lockout after distributed guessing, got %d", r.Status)
 	}
 }
 
@@ -449,6 +467,67 @@ func TestOAuthPreAccountTakeoverProtection(t *testing.T) {
 	}
 	if attacker.do("GET", "/v1/me", nil, atk.Access).Status != 401 {
 		t.Fatal("attacker's session survived account linking")
+	}
+}
+
+// squatTOTP signs up email as an attacker and enrolls TOTP on it.
+func squatTOTP(t *testing.T, email string) {
+	t.Helper()
+	attacker := newClient(t)
+	tk := attacker.signUp(email, "attacker password 123")
+	secret := attacker.do("POST", "/v1/me/mfa/totp/setup", nil, tk.Access).json(t)["secret"].(string)
+	code, _ := totp.GenerateCodeCustom(secret, time.Now(), totp.ValidateOpts{Period: 30, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA1})
+	if r := attacker.do("POST", "/v1/me/mfa/totp/enable", map[string]string{"code": code}, tk.Access); r.Status != 200 {
+		t.Fatalf("attacker enable totp: %d %s", r.Status, r.Body)
+	}
+}
+
+func TestOAuthPreAccountTakeoverClearsSquatterMFA(t *testing.T) {
+	email := randEmail()
+	squatTOTP(t, email)
+
+	victim := newClient(t)
+	verifier, challenge := pkcePair()
+	back := oauthLogin(t, victim, &oauth.Identity{Provider: "fake", Subject: "victim-" + randIP(), Email: email, EmailVerified: true}, "myapp://auth", challenge)
+	r := victim.do("POST", "/v1/oauth/token", map[string]string{"code": back.Query().Get("code"), "code_verifier": verifier, "redirect_uri": "myapp://auth"}, "")
+	m := r.json(t)
+	if r.Status != 200 || m["status"] == "mfa_required" || m["tokens"] == nil {
+		t.Fatalf("owner blocked by the squatter's second factor: %d %s", r.Status, r.Body)
+	}
+}
+
+func TestPasswordResetClearsSquatterMFA(t *testing.T) {
+	email := randEmail()
+	squatTOTP(t, email)
+
+	owner := newClient(t)
+	owner.do("POST", "/v1/auth/password/forgot", map[string]string{"email": email}, "")
+	reset := tokenFor(t, email, "reset-password")
+	if r := owner.do("POST", "/v1/auth/password/reset", map[string]string{"token": reset, "password": "owner new password 456"}, ""); r.Status != 200 && r.Status != 204 {
+		t.Fatalf("reset: %d %s", r.Status, r.Body)
+	}
+	r := owner.do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": "owner new password 456"}, "")
+	m := r.json(t)
+	if r.Status != 200 || m["status"] == "mfa_required" || m["tokens"] == nil {
+		t.Fatalf("owner blocked by the squatter's second factor after reset: %d %s", r.Status, r.Body)
+	}
+}
+
+func TestRecoveryCodeRegenerationLockout(t *testing.T) {
+	c := newClient(t)
+	tk := c.signUp(randEmail(), pw)
+	secret := c.do("POST", "/v1/me/mfa/totp/setup", nil, tk.Access).json(t)["secret"].(string)
+	code, _ := totp.GenerateCodeCustom(secret, time.Now(), totp.ValidateOpts{Period: 30, Digits: otp.DigitsSix, Algorithm: otp.AlgorithmSHA1})
+	if r := c.do("POST", "/v1/me/mfa/totp/enable", map[string]string{"code": code}, tk.Access); r.Status != 200 {
+		t.Fatalf("enable: %d", r.Status)
+	}
+	last := 0
+	for i := range 6 {
+		// Each guess from a new source: the per-IP limit must not be the only cap.
+		last = newClient(t).do("POST", "/v1/me/mfa/recovery-codes", map[string]string{"code": fmt.Sprintf("%06d", i)}, tk.Access).Status
+	}
+	if last != 429 {
+		t.Fatalf("recovery code regeneration not locked after repeated wrong codes: %d", last)
 	}
 }
 

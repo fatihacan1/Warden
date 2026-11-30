@@ -156,8 +156,13 @@ func (s *Service) SignInWithIDToken(ctx context.Context, provider, idToken, nonc
 		s.Log.Info("native id token rejected", "provider", provider, "err", err)
 		return nil, domain.ErrInvalidToken
 	}
-	// Each nonce (and therefore each ID token) can be used once.
-	fresh, err := s.Flow.UseNonce(ctx, provider, nonce, time.Hour)
+	// Each ID token can be used once. Key on the nonce inside the token: the
+	// supplied value may be the raw nonce or its hash, and both would
+	// otherwise count as fresh.
+	if ident.Nonce == "" {
+		return nil, domain.ErrInvalidToken
+	}
+	fresh, err := s.Flow.UseNonce(ctx, provider, ident.Nonce, time.Hour)
 	if err != nil {
 		return nil, err
 	}
@@ -236,6 +241,13 @@ func (s *Service) resolveIdentity(ctx context.Context, id *oauth.Identity, meta 
 						return err
 					}
 					user.PasswordHash = ""
+				}
+				// A second factor enrolled before the address was proven
+				// belongs to whoever squatted it, not to the owner.
+				if user.MFAEnabled() {
+					if err := tx.DisableTOTP(ctx, user.ID); err != nil {
+						return err
+					}
 				}
 				if err := tx.MarkEmailVerified(ctx, user.ID, time.Now()); err != nil {
 					return err

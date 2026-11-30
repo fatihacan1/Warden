@@ -214,7 +214,11 @@ func (s *Service) EndSessionFromEmail(ctx context.Context, tok string, meta doma
 
 // noticeLocked emails the owner once when failed passwords lock the account.
 func (s *Service) noticeLocked(ctx context.Context, u *domain.User, failures int, meta domain.RequestMeta) {
-	if !s.Settings.Get().NotifyAccountLocked || u.Email == "" || failures != s.Settings.Get().LockoutThreshold {
+	if !s.Settings.Get().NotifyAccountLocked || u.Email == "" {
+		return
+	}
+	// Several sources can each reach the threshold; one notice per window.
+	if !s.allowNotice(ctx, "locked:"+u.ID.String(), 1, s.cfg.Auth.LockoutWindow) {
 		return
 	}
 	loc := s.locale(u)

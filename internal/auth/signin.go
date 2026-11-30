@@ -16,6 +16,10 @@ import (
 	"github.com/fatihacan1/warden/internal/store"
 )
 
+// accountLockoutFactor: the account-wide failure counter locks password
+// sign-in at this multiple of the lockout threshold (any source IP).
+const accountLockoutFactor = 5
+
 // SignUpInput is the sign-up request.
 type SignUpInput struct {
 	Email    string
@@ -112,8 +116,16 @@ func (s *Service) SignIn(ctx context.Context, rawEmail, pw string, meta domain.R
 		s.metric("sign_in", "invalid")
 		return nil, domain.ErrInvalidCredentials
 	}
-	lk := lockoutKey("pwd", email)
-	if retry := s.Lockout.Check(ctx, lk); retry > 0 {
+	// Two counters. The one per account and client IP locks at the configured
+	// threshold, so a stranger guessing from their own address cannot lock
+	// the owner out. The account-wide one locks at a multiple of it, which
+	// still stops a guess spread over many addresses.
+	lk, lkSrc := lockoutKey("pwd", email), lockoutKey("pwd-src", email+"|"+meta.IP)
+	retry := s.Lockout.Check(ctx, lkSrc)
+	if retry == 0 {
+		retry = s.Lockout.CheckAt(ctx, lk, s.Lockout.Threshold()*accountLockoutFactor)
+	}
+	if retry > 0 {
 		s.metric("sign_in", "locked")
 		return nil, domain.ErrRateLimited.WithMessage("Too many failed attempts. Please try again later.").WithRetryAfter(retry)
 	}
@@ -127,6 +139,7 @@ func (s *Service) SignIn(ctx context.Context, rawEmail, pw string, meta domain.R
 			return nil, domain.ErrServerBusy.WithRetryAfter(2 * time.Second)
 		}
 		s.Lockout.Fail(ctx, lk)
+		s.Lockout.Fail(ctx, lkSrc)
 		s.noteIPFailure(ctx, meta)
 		s.metric("sign_in", "invalid")
 		s.audit(ctx, uuid.Nil, "user.sign_in_failed", meta, map[string]any{"reason": "unknown_account"})
@@ -142,13 +155,19 @@ func (s *Service) SignIn(ctx context.Context, rawEmail, pw string, meta domain.R
 	}
 	if !match {
 		n := s.Lockout.Fail(ctx, lk)
+		nSrc := s.Lockout.Fail(ctx, lkSrc)
 		s.noteIPFailure(ctx, meta)
-		s.noticeLocked(ctx, u, n, meta)
+		if thr := s.Lockout.Threshold(); nSrc == thr {
+			s.noticeLocked(ctx, u, nSrc, meta)
+		} else if n == thr*accountLockoutFactor {
+			s.noticeLocked(ctx, u, n, meta)
+		}
 		s.metric("sign_in", "invalid")
 		s.audit(ctx, u.ID, "user.sign_in_failed", meta, map[string]any{"reason": "bad_password", "failures": n})
 		return nil, domain.ErrInvalidCredentials
 	}
 	s.Lockout.Reset(ctx, lk)
+	s.Lockout.Reset(ctx, lkSrc)
 
 	// Only reveal account state once the password is proven.
 	if u.Disabled() {

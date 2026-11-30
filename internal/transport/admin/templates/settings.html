@@ -87,7 +87,7 @@
         <div class="field">
           <label for="lockout_threshold">Failed attempts before lockout</label>
           <input id="lockout_threshold" name="lockout_threshold" type="text" inputmode="numeric" value="{{$s.LockoutThreshold}}">
-          <p class="help">3 to 100. The account is locked for the lockout window after this many wrong passwords.</p>
+          <p class="help">3 to 100. After this many wrong passwords from one client IP, that IP cannot sign in to the account for the lockout window; the owner can still sign in from elsewhere. After 5x this many from all IPs together, the account is locked for everyone.</p>
         </div>
       </div>
     </div>

@@ -293,7 +293,12 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, userID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
+	lk := lockoutKey("mfa", userID.String())
+	if retry := s.Lockout.Check(ctx, lk); retry > 0 {
+		return nil, domain.ErrRateLimited.WithRetryAfter(retry)
+	}
 	if _, err := s.checkSecondFactor(ctx, u, code); err != nil {
+		s.Lockout.Fail(ctx, lk)
 		return nil, err
 	}
 	codes := make([]string, recoveryCodeCount)

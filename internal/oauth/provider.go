@@ -22,6 +22,9 @@ type Identity struct {
 	EmailVerified bool
 	Name          string
 	AvatarURL     string
+	// Nonce is the nonce claim of a verified ID token (empty for providers
+	// without one). Native sign-in uses it for replay protection.
+	Nonce string
 }
 
 // Provider performs the browser redirect flow (authorization code).

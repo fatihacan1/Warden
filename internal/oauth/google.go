@@ -101,5 +101,6 @@ func (g *google) identity(ctx context.Context, raw, nonce string, nonceRequired 
 		EmailVerified: truthy(c.EmailVerified),
 		Name:          c.Name,
 		AvatarURL:     c.Picture,
+		Nonce:         tok.Nonce,
 	}, nil
 }

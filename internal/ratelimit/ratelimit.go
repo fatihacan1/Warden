@@ -95,8 +95,17 @@ local n = redis.call("INCR", KEYS[1])
 if n == 1 then redis.call("PEXPIRE", KEYS[1], ARGV[1]) end
 return n`)
 
+// Threshold returns the configured number of failures that locks a key.
+func (l *Lockout) Threshold() int { return l.threshold() }
+
 // Check returns a positive retry-after when the account is locked.
 func (l *Lockout) Check(ctx context.Context, key string) time.Duration {
+	return l.CheckAt(ctx, key, l.threshold())
+}
+
+// CheckAt is Check with an explicit threshold, for keys that lock at a
+// multiple of the configured one.
+func (l *Lockout) CheckAt(ctx context.Context, key string, threshold int) time.Duration {
 	k := "lockout:" + key
 	n, err := l.rdb.Get(ctx, k).Int()
 	if err == redis.Nil {
@@ -109,7 +118,7 @@ func (l *Lockout) Check(ctx context.Context, key string) time.Duration {
 		}
 		return time.Second
 	}
-	if n < l.threshold() {
+	if n < threshold {
 		return 0
 	}
 	ttl, err := l.rdb.PTTL(ctx, k).Result()

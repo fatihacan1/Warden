@@ -305,7 +305,7 @@ Setting `AUTH_TURNSTILE_SECRET_KEY` (or saving it in admin UI > Settings > **Bot
 | Threat | Mitigation |
 | --- | --- |
 | Password database leak | Argon2id (19 MiB, t=2), per-user salt, automatic rehash when parameters increase |
-| Credential stuffing, brute force | Per-IP rate limits, per-account lockout independent of IP, optional breached-password blocklist |
+| Credential stuffing, brute force | Per-IP rate limits, lockout per account and client IP (a stranger cannot lock the owner out), an account-wide lockout at 5x the threshold for guesses spread over many IPs, optional breached-password blocklist |
 | Account enumeration | Identical errors and Argon2 cost for unknown accounts; forgot-password always returns 202 |
 | Stolen refresh token | Rotation on every use; replaying an old token revokes the whole session (RFC 9700) |
 | Stolen access token | 15 minute lifetime; revoked sessions are rejected immediately by online checks |

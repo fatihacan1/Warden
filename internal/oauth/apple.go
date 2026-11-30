@@ -183,5 +183,6 @@ func (a *apple) identity(ctx context.Context, raw, nonce string) (*Identity, err
 		Subject:       tok.Subject,
 		Email:         c.Email,
 		EmailVerified: truthy(c.EmailVerified),
+		Nonce:         tok.Nonce,
 	}, nil
 }
