@@ -2,17 +2,34 @@
 <div class="head">
   <div>
     <h1>Signing keys</h1>
-    <p class="lede">Access tokens are ES256 JWTs. Services verify them offline with the public keys at the JWKS URL.</p>
+    <p class="lede">Access tokens are ES256 JWTs. Your backend services verify them offline using the public keys published at the JWKS URL.</p>
   </div>
   <form method="post" action="/admin/keys/rotate" data-confirm="Rotate the signing key now? Existing tokens stay valid until they expire.">
     <input type="hidden" name="_csrf" value="{{$csrf}}">
-    <button class="btn btn-primary" type="submit">Rotate now</button>
+    <button class="btn btn-primary" type="submit">Rotate signing key</button>
   </form>
 </div>
-<label>JWKS URL</label>
-<div class="copy"><code>{{.JWKS}}</code><button type="button" class="btn btn-small" data-copy="{{.JWKS}}">Copy</button></div>
-<p class="muted">Automatic rotation: {{if .Rotation}}every {{.Rotation}}{{else}}off{{end}}. Retired keys stay published for {{.AccessTTL}} plus a 10 minute margin.</p>
-<section class="panel">
+
+<section class="panel mb-0">
+  <header>
+    <div class="panel-head">
+      <h2>JWKS endpoint</h2>
+      <p class="panel-desc">Automatic rotation: {{if .Rotation}}every {{.Rotation}}{{else}}off{{end}}. Retired keys remain published for {{.AccessTTL}} plus a 10 minute margin.</p>
+    </div>
+  </header>
+  <div class="panel-body">
+    <label>JWKS URL</label>
+    <div class="copy mb-0"><code>{{.JWKS}}</code><button type="button" class="btn btn-small" data-copy="{{.JWKS}}">Copy</button></div>
+  </div>
+</section>
+
+<section class="panel mt-20">
+  <header>
+    <div class="panel-head">
+      <h2>Active and retired keys</h2>
+      <p class="panel-desc">Only the active key signs new tokens; retired keys stay published until existing tokens expire.</p>
+    </div>
+  </header>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Key ID</th><th>Algorithm</th><th>Status</th><th>Created</th><th class="hide-sm">Retired</th></tr></thead>

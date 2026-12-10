@@ -1,14 +1,16 @@
 {{define "content"}}
-<img class="login-mark" src="/admin/static/mark.svg" alt="" width="40" height="40">
-<h1>Warden admin</h1>
-<p class="lede login-lede">Sign in with the <code>ADMIN_TOKEN</code> from this instance's environment.</p>
-{{with .Data}}{{if .Expired}}<p class="notice notice-err" role="status">You were signed out after a period of inactivity.</p>{{end}}{{if .Error}}<p class="notice notice-err" role="alert">{{.Error}}</p>{{end}}{{end}}
-<form method="post" action="/admin/login">
-  <div class="field">
-    <label for="token">Admin token</label>
-    <input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
-  </div>
-  <button class="btn btn-primary btn-block" type="submit">Sign in</button>
-</form>
-<p class="help mt-20">This panel should only be reachable from a private network or an SSH tunnel.</p>
+<div class="panel login-card">
+  <img class="login-mark" src="/admin/static/mark.svg" alt="" width="36" height="36">
+  <h1>Sign in to Warden</h1>
+  <p class="lede login-lede">Enter the <code>ADMIN_TOKEN</code> from this instance's environment to open the admin dashboard.</p>
+  {{with .Data}}{{if .Expired}}<p class="notice notice-err" role="status">Your session expired after a period of inactivity. Sign in again to continue.</p>{{end}}{{if .Error}}<p class="notice notice-err" role="alert">{{.Error}}</p>{{end}}{{end}}
+  <form method="post" action="/admin/login">
+    <div class="field">
+      <label for="token">Admin token</label>
+      <input id="token" name="token" type="password" autocomplete="current-password" required autofocus>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+  </form>
+  <p class="help mt-20">Keep this admin panel on a private network, VPN, or SSH tunnel.</p>
+</div>
 {{end}}

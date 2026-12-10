@@ -2,17 +2,22 @@
 <div class="head">
   <div>
     <h1>Webhooks</h1>
-    <p class="lede">Warden posts an event to your endpoints when a user is created, updated, signs in and more. Each endpoint retries on its own with backoff for about five hours.</p>
+    <p class="lede">Send signed HTTP POST events to your endpoints whenever users are created, updated, or sign in. Failed deliveries retry with backoff for about five hours.</p>
   </div>
 </div>
 
 <div class="grid grid-main">
   <div class="stack">
     <section class="panel">
-      <header><h2>Endpoints</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Endpoints</h2>
+          <p class="panel-desc">Configured webhook receivers and their current delivery status.</p>
+        </div>
+      </header>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>URL</th><th>Events</th><th>Status</th></tr></thead>
+          <thead><tr><th>Endpoint URL</th><th>Subscribed events</th><th>Status</th></tr></thead>
           <tbody>
           {{range .Webhooks}}
             <tr>
@@ -21,7 +26,14 @@
               <td>{{if .Enabled}}<span class="tag tag-ok">Active</span>{{else}}<span class="tag">Paused</span>{{end}}</td>
             </tr>
           {{else}}
-            <tr><td colspan="3" class="muted">No endpoints yet.</td></tr>
+            <tr>
+              <td colspan="3">
+                <div class="empty-state">
+                  <strong>No webhook endpoints yet</strong>
+                  <p>Use the form on the right to register an HTTPS endpoint to receive user lifecycle events.</p>
+                </div>
+              </td>
+            </tr>
           {{end}}
           </tbody>
         </table>
@@ -29,7 +41,12 @@
     </section>
 
     <section class="panel">
-      <header><h2>What your endpoint receives</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>What your endpoint receives</h2>
+          <p class="panel-desc">Payload format and Standard Webhooks signature verification.</p>
+        </div>
+      </header>
       <div class="panel-body">
 <pre>POST /webhooks/warden HTTP/1.1
 Content-Type: application/json
@@ -45,18 +62,23 @@ webhook-signature: v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=
   "data": { "email": "ada@example.com", "method": "password" }
 }</pre>
         <ol class="steps">
-          <li>Verify the signature with your endpoint's secret before trusting the body. It follows <a href="https://www.standardwebhooks.com" target="_blank" rel="noopener noreferrer">Standard Webhooks</a>, so libraries exist for every language; the Warden SDK has <code>verifyWebhook()</code>.</li>
-          <li>Reject timestamps older than 5 minutes (replays) and answer <code>2xx</code> quickly; do slow work in the background.</li>
-          <li>Deliveries are at-least-once. Deduplicate on <code>id</code>, which is also the RabbitMQ message id of the same event.</li>
-          <li>Answer <code>410 Gone</code> to stop receiving an event permanently. Any other non-2xx answer is retried with backoff.</li>
+          <li>Verify the signature with your endpoint's secret before trusting the body (<a href="https://www.standardwebhooks.com" target="_blank" rel="noopener noreferrer">Standard Webhooks</a>; the Warden SDK provides <code>verifyWebhook()</code>).</li>
+          <li>Reject timestamps older than 5 minutes and return <code>2xx</code> quickly; run slow work asynchronously.</li>
+          <li>Deliveries are at-least-once; deduplicate on <code>id</code>.</li>
+          <li>Return <code>410 Gone</code> to permanently stop receiving events; any other non-2xx status is retried.</li>
         </ol>
-        {{if not .Private}}<p class="help mb-0">Private and loopback addresses are blocked (<code>WEBHOOK_ALLOW_PRIVATE_NETWORKS=false</code>), so webhooks cannot reach internal services.</p>{{end}}
+        {{if not .Private}}<p class="help mb-0">Private and loopback addresses are blocked (<code>WEBHOOK_ALLOW_PRIVATE_NETWORKS=false</code>) so webhooks cannot reach internal services.</p>{{end}}
       </div>
     </section>
   </div>
 
   <section class="panel">
-    <header><h2>Add an endpoint</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Add an endpoint</h2>
+        <p class="panel-desc">Register a URL and select which events should trigger it.</p>
+      </div>
+    </header>
     <form method="post" action="/admin/webhooks" class="panel-body">
       <input type="hidden" name="_csrf" value="{{$csrf}}">
       <div class="field">

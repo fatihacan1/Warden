@@ -2,15 +2,15 @@
 <div class="head">
   <div>
     <h1>Overview</h1>
-    <p class="lede">Instance at <a href="{{.PublicURL}}">{{.PublicURL}}</a></p>
+    <p class="lede">Instance health, user activity, and active security features for <a href="{{.PublicURL}}">{{.PublicURL}}</a>.</p>
   </div>
-  <div class="row">
-    {{range .Deps}}<span class="tag {{if .OK}}tag-ok{{else}}tag-err{{end}}"><span class="dot {{if .OK}}dot-ok{{else}}dot-err{{end}}"></span>{{.Name}}</span>{{end}}
+  <div class="row" aria-label="Service health">
+    {{range .Deps}}<span class="tag {{if .OK}}tag-ok{{else}}tag-err{{end}}">{{.Name}}</span>{{end}}
   </div>
 </div>
 
 <dl class="stats">
-  <div class="stat"><dt>Users</dt><dd>{{.Stats.Total}}</dd></div>
+  <div class="stat"><dt>Total users</dt><dd>{{.Stats.Total}}</dd></div>
   <div class="stat"><dt>New in 24h</dt><dd>{{.Stats.NewLast24h}}</dd></div>
   <div class="stat"><dt>Verified email</dt><dd>{{.Stats.Verified}}</dd></div>
   <div class="stat"><dt>Two-factor on</dt><dd>{{.Stats.MFA}}</dd></div>
@@ -20,10 +20,16 @@
 
 <div class="grid grid-main">
   <section class="panel">
-    <header><h2>Recent security events</h2><a href="/admin/users">All users</a></header>
+    <header>
+      <div class="panel-head">
+        <h2>Recent security events</h2>
+        <p class="panel-desc">Latest sign-ups, sign-ins, and administrative actions across this instance.</p>
+      </div>
+      <a class="btn btn-small" href="/admin/users">View all users</a>
+    </header>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Event</th><th>User</th><th class="hide-sm">IP</th><th>When</th></tr></thead>
+        <thead><tr><th>Event</th><th>User</th><th class="hide-sm">IP address</th><th>When</th></tr></thead>
         <tbody>
         {{range .Recent}}
           <tr>
@@ -33,7 +39,14 @@
             <td class="num" title="{{date .CreatedAt}}">{{ago .CreatedAt}}</td>
           </tr>
         {{else}}
-          <tr><td colspan="4" class="muted">No events yet. Sign-ups and sign-ins will appear here.</td></tr>
+          <tr>
+            <td colspan="4">
+              <div class="empty-state">
+                <strong>No security events yet</strong>
+                <p>Sign-ups, sign-ins, and password changes will appear here as your app uses Warden. Visit <a href="/admin/setup">Integrate</a> to connect your first app.</p>
+              </div>
+            </td>
+          </tr>
         {{end}}
         </tbody>
       </table>
@@ -42,15 +55,27 @@
 
   <div class="stack">
     <section class="panel">
-      <header><h2>Features</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Features</h2>
+          <p class="panel-desc">Current policies and integrations enabled on this instance.</p>
+        </div>
+        <a class="btn btn-small" href="/admin/settings">Configure</a>
+      </header>
       <div class="panel-body">
         <dl class="kv">
-          {{range .Features}}<dt>{{.Name}}</dt><dd>{{if .On}}<span class="dot dot-ok"></span>{{else}}<span class="dot"></span>{{end}}{{if .Value}}{{.Value}}{{else}}None{{end}}</dd>{{end}}
+          {{range .Features}}<dt>{{.Name}}</dt><dd><span class="tag {{if .On}}tag-ok{{end}}">{{if .Value}}{{.Value}}{{else}}Off{{end}}</span></dd>{{end}}
         </dl>
       </div>
     </section>
+
     <section class="panel">
-      <header><h2>Delivery queue</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Delivery queue</h2>
+          <p class="panel-desc">Background outbox for emails and webhooks, plus the active JWT signing key.</p>
+        </div>
+      </header>
       <div class="panel-body">
         <dl class="kv">
           <dt>Pending</dt><dd class="num">{{.OutboxPending}}</dd>

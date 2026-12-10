@@ -2,15 +2,19 @@
 <div class="head">
   <div>
     <h1>Service clients</h1>
-    <p class="lede">Let your microservices call each other with short-lived tokens. Each service trades its client secret for an access token (OAuth 2.0 client credentials) that the receiving service verifies offline with the signing keys.</p>
+    <p class="lede">Let your microservices authenticate to each other using OAuth 2.0 client credentials and short-lived JWTs verified offline with JWKS.</p>
   </div>
 </div>
 
 {{with .Reveal}}
 <section class="panel reveal" aria-live="polite">
+  <header>
+    <div class="panel-head">
+      <h2>{{if .Rotated}}New secret for “{{.Name}}”{{else}}Copy the secret for “{{.Name}}” now{{end}}</h2>
+      <p class="panel-desc">This is the only time the secret is shown. Store it in your service's secret manager or environment.{{if .Rotated}} {{.GraceNote}}{{end}}</p>
+    </div>
+  </header>
   <div class="panel-body">
-    <h2>{{if .Rotated}}New secret for “{{.Name}}”{{else}}Copy the secret for “{{.Name}}” now{{end}}</h2>
-    <p>This is the only time the secret is shown. Store it in the service's secret manager or environment, never in a web or mobile app.{{if .Rotated}} {{.GraceNote}}{{end}}</p>
     <p class="help mb-0">Client ID</p>
     <div class="copy"><code>{{.ClientID}}</code><button type="button" class="btn btn-small" data-copy="{{.ClientID}}">Copy</button></div>
     <p class="help mb-0">Client secret</p>
@@ -22,7 +26,12 @@
 <div class="grid grid-main">
   <div class="stack">
     <section class="panel">
-      <header><h2>Clients</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Clients</h2>
+          <p class="panel-desc">Registered service-to-service OAuth clients.</p>
+        </div>
+      </header>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Name</th><th>Scopes and audiences</th><th class="hide-sm">Last used</th><th><span class="sr-only">Actions</span></th></tr></thead>
@@ -56,7 +65,14 @@
               </td>
             </tr>
           {{else}}
-            <tr><td colspan="4" class="muted">No service clients yet. Create one for each service that calls another.</td></tr>
+            <tr>
+              <td colspan="4">
+                <div class="empty-state">
+                  <strong>No service clients yet</strong>
+                  <p>Create a client on the right for each backend service that calls another internal service.</p>
+                </div>
+              </td>
+            </tr>
           {{end}}
           </tbody>
         </table>
@@ -64,26 +80,36 @@
     </section>
 
     <section class="panel">
-      <header><h2>How a service gets a token</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>How a service gets a token</h2>
+          <p class="panel-desc">Exchange client credentials for a short-lived JWT access token.</p>
+        </div>
+      </header>
       <div class="panel-body prose">
 <pre>curl -u "$CLIENT_ID:$CLIENT_SECRET" \
   -d grant_type=client_credentials \
   -d scope="orders:read" \
   -d audience=orders-api \
   {{.PublicURL}}/v1/oauth/token</pre>
-        <p>The answer holds <code>access_token</code>, <code>expires_in</code> and <code>scope</code>. Send the token as <code>Authorization: Bearer</code> to the other service, which checks the signature with <code>{{.PublicURL}}/.well-known/jwks.json</code>, the issuer, its own audience and the <code>scope</code> claim. The token has <code>sub: client:…</code> and <code>client_id</code> but no user, so it is refused by every user endpoint.</p>
+        <p>Send the returned <code>access_token</code> as <code>Authorization: Bearer</code> to the receiving service, which verifies the signature with <code>{{.PublicURL}}/.well-known/jwks.json</code>, the issuer, its audience, and the <code>scope</code> claim.</p>
         <ul class="plain-list">
-          <li>Secrets are stored as SHA-256 hashes and shown once. Wrong secret, unknown client and revoked client all answer <code>invalid_client</code>.</li>
-          <li>A client can only ask for the scopes and audiences you list. Without a <code>scope</code> it gets all of its scopes; without an <code>audience</code> it gets the first one listed.</li>
-          <li>Rotate with the old secret kept for 1 or 24 hours, update your services, and the old one stops by itself.</li>
-          <li>Requests are rate limited per client and per IP, and issued tokens and failed attempts are in the audit log.</li>
+          <li>Secrets are stored as SHA-256 hashes and shown once.</li>
+          <li>A client can only request the scopes and audiences you configure.</li>
+          <li>Rotate secrets with a 1h or 24h grace period for zero-downtime rollouts.</li>
+          <li>Requests are rate limited per client and IP, and logged in the audit log.</li>
         </ul>
       </div>
     </section>
   </div>
 
   <section class="panel">
-    <header><h2>Create a client</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Create a client</h2>
+        <p class="panel-desc">Define allowed scopes, target audiences, and token lifetime.</p>
+      </div>
+    </header>
     <form method="post" action="/admin/service-clients" class="panel-body">
       <input type="hidden" name="_csrf" value="{{$csrf}}">
       <div class="field">
@@ -98,7 +124,7 @@
       <div class="field">
         <label for="sc-aud">Allowed audiences <span class="muted">(optional)</span></label>
         <textarea id="sc-aud" name="audiences" spellcheck="false" rows="2" placeholder="{{.DefaultAudience}}"></textarea>
-        <p class="help">The services that may receive its tokens, one per line. The first is the default. Empty means <code>{{.DefaultAudience}}</code>.</p>
+        <p class="help">Services that may receive its tokens, one per line. Empty means <code>{{.DefaultAudience}}</code>.</p>
       </div>
       <fieldset class="field">
         <legend>Token lifetime</legend>

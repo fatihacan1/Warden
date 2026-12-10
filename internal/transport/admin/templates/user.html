@@ -1,99 +1,123 @@
 {{define "content"}}{{$csrf := .CSRF}}{{with .Data}}{{$u := .User}}
-<div class="head">
-  <div>
-    <p class="muted crumb"><a href="/admin/users">Users</a></p>
-    <h1>{{if $u.Email}}{{$u.Email}}{{else}}{{$u.ID}}{{end}}</h1>
-    <p class="lede row">
-      {{if $u.Disabled}}<span class="tag tag-err">Disabled</span>{{end}}
-      {{if $u.EmailVerified}}<span class="tag tag-ok">Email verified</span>{{else if $u.Email}}<span class="tag tag-warn">Email unverified</span>{{end}}
-      {{if $u.MFAEnabled}}<span class="tag">Two-factor on</span>{{end}}
-    </p>
+<p class="crumb"><a href="/admin/users">Users</a> / {{if $u.Email}}{{$u.Email}}{{else}}{{$u.ID}}{{end}}</p>
+
+<section class="profile-header">
+  <div class="profile-id">
+    {{if .AvatarURL}}
+      <img src="{{.AvatarURL}}" alt="" width="52" height="52" class="avatar">
+    {{else}}
+      <div class="avatar-fallback" aria-hidden="true">{{if $u.Name}}{{printf "%.1s" $u.Name}}{{else if $u.Email}}{{printf "%.1s" $u.Email}}{{else}}U{{end}}</div>
+    {{end}}
+    <div class="profile-meta">
+      <h1>{{if $u.Email}}{{$u.Email}}{{else}}{{$u.ID}}{{end}}</h1>
+      <div class="profile-sub">
+        {{if $u.Name}}<span>{{$u.Name}}</span><span>·</span>{{end}}
+        {{if $u.Disabled}}<span class="tag tag-err">Disabled</span>{{else}}<span class="tag tag-ok">Active</span>{{end}}
+        {{if $u.EmailVerified}}<span class="tag tag-ok">Email verified</span>{{else if $u.Email}}<span class="tag tag-warn">Email unverified</span>{{end}}
+        {{if $u.MFAEnabled}}<span class="tag">Two-factor on</span>{{end}}
+        <span>Created {{date $u.CreatedAt}}</span>
+        <span>·</span>
+        <span>Last sign-in {{date $u.LastSignInAt}}</span>
+      </div>
+    </div>
   </div>
   <div class="row">
     <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/revoke" data-confirm="Sign this user out of every device?">
       <input type="hidden" name="_csrf" value="{{$csrf}}">
       <button class="btn" type="submit">Sign out everywhere</button>
     </form>
-    {{if $u.Disabled}}
-    <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/enable">
-      <input type="hidden" name="_csrf" value="{{$csrf}}">
-      <button class="btn btn-primary" type="submit">Enable account</button>
-    </form>
-    {{else}}
-    <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/disable" data-confirm="Disable this account? The user is signed out immediately and cannot sign in.">
-      <input type="hidden" name="_csrf" value="{{$csrf}}">
-      <button class="btn btn-danger" type="submit">Disable account</button>
-    </form>
-    {{end}}
   </div>
-</div>
+</section>
 
 <div class="grid grid-main">
   <div class="stack">
     <section class="panel">
-      <header><h2>Active sessions</h2><span class="muted num">{{len .Sessions}}</span></header>
+      <header>
+        <div class="panel-head">
+          <h2>Active sessions</h2>
+          <p class="panel-desc">Devices currently signed in with a valid refresh token.</p>
+        </div>
+        <span class="tag num">{{len .Sessions}} active</span>
+      </header>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Device</th><th>Method</th><th class="hide-sm">IP</th><th>Last used</th></tr></thead>
+          <thead><tr><th>Device</th><th>Method</th><th class="hide-sm">IP address</th><th>Last used</th></tr></thead>
           <tbody>
           {{range .Sessions}}
-            <tr><td>{{with device .UserAgent}}{{.}}{{else}}<span class="muted">Unknown</span>{{end}}{{if .UserAgent}}<br><span class="muted small" title="{{.UserAgent}}">{{printf "%.60s" .UserAgent}}</span>{{end}}</td><td><code>{{join .AMR " "}}</code></td><td class="hide-sm mono">{{.IP}}</td><td class="num" title="{{date .LastUsedAt}}">{{ago .LastUsedAt}}</td></tr>
+            <tr>
+              <td>{{with device .UserAgent}}{{.}}{{else}}<span class="muted">Unknown device</span>{{end}}{{if .UserAgent}}<br><span class="muted small" title="{{.UserAgent}}">{{printf "%.60s" .UserAgent}}</span>{{end}}</td>
+              <td><code>{{join .AMR " "}}</code></td>
+              <td class="hide-sm mono">{{.IP}}</td>
+              <td class="num" title="{{date .LastUsedAt}}">{{ago .LastUsedAt}}</td>
+            </tr>
           {{else}}
-            <tr><td colspan="4" class="muted">No active sessions.</td></tr>
+            <tr>
+              <td colspan="4">
+                <div class="empty-state">
+                  <strong>No active sessions</strong>
+                  <p>This user is not currently signed in on any device.</p>
+                </div>
+              </td>
+            </tr>
           {{end}}
           </tbody>
         </table>
       </div>
     </section>
+
     <section class="panel">
-      <header><h2>Security log</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Security log</h2>
+          <p class="panel-desc">Recent authentication and account events for this user.</p>
+        </div>
+      </header>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Event</th><th class="hide-sm">IP</th><th>When</th></tr></thead>
+          <thead><tr><th>Event</th><th class="hide-sm">IP address</th><th>When</th></tr></thead>
           <tbody>
           {{range .Audit}}
             <tr><td><code>{{.Type}}</code></td><td class="hide-sm mono">{{.IP}}</td><td class="num" title="{{date .CreatedAt}}">{{ago .CreatedAt}}</td></tr>
           {{else}}
-            <tr><td colspan="3" class="muted">No events.</td></tr>
+            <tr>
+              <td colspan="3">
+                <div class="empty-state">
+                  <strong>No security events</strong>
+                  <p>Events will appear here as this user signs in or updates their account.</p>
+                </div>
+              </td>
+            </tr>
           {{end}}
           </tbody>
         </table>
       </div>
     </section>
-  </div>
 
-  <div class="stack">
     <section class="panel">
-      <header><h2>Profile</h2></header>
-      <div class="panel-body">
-        {{if .AvatarURL}}<img src="{{.AvatarURL}}" alt="" width="64" height="64" class="avatar">{{end}}
-        <dl class="kv">
-          <dt>ID</dt><dd class="mono">{{$u.ID}}</dd>
-          <dt>Name</dt><dd>{{if $u.Name}}{{$u.Name}}{{else}}<span class="muted">-</span>{{end}}</dd>
-          <dt>Language</dt><dd>{{if $u.Locale}}{{flag $u.Locale}} {{langName $u.Locale}}{{else}}{{flag .Default}} {{langName .Default}} <span class="muted">(instance default)</span>{{end}}</dd>
-          <dt>Roles</dt><dd>{{range $u.Roles}}<span class="tag tag-accent">{{.}}</span> {{else}}<span class="muted">No roles assigned</span>{{end}}</dd>
-          <dt>Password</dt><dd>{{if $u.HasPassword}}Set{{else}}None (social only){{end}}</dd>
-          <dt>Recovery codes</dt><dd class="num">{{if $u.MFAEnabled}}{{.RecoveryCodes}} unused{{else}}-{{end}}</dd>
-          <dt>Created</dt><dd class="num">{{date $u.CreatedAt}}</dd>
-          <dt>Last sign-in</dt><dd class="num">{{date $u.LastSignInAt}}</dd>
-          <dt>Linked</dt><dd>{{range .Identities}}<span class="tag">{{.Provider}}</span> {{else}}<span class="muted">None</span>{{end}}</dd>
-        </dl>
-      </div>
-    </section>
-    <section class="panel">
-      <header><h2>Roles</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Roles</h2>
+          <p class="panel-desc">Assign application roles included in access tokens.</p>
+        </div>
+      </header>
       <form class="panel-body" method="post" action="/admin/users/{{$u.ID}}/roles">
         <input type="hidden" name="_csrf" value="{{$csrf}}">
         <div class="field">
-          <label for="roles">Comma separated</label>
+          <label for="roles">Role names (comma separated)</label>
           <input id="roles" name="roles" type="text" value="{{join $u.Roles ", "}}" placeholder="admin, editor" spellcheck="false">
           <p class="help">Included in the <code>roles</code> claim of access tokens after the next refresh.</p>
         </div>
-        <button class="btn" type="submit">Save roles</button>
+        <button class="btn btn-primary" type="submit">Save roles</button>
       </form>
     </section>
+
     <section class="panel">
-      <header><h2>Email language</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Email language</h2>
+          <p class="panel-desc">Choose which language Warden uses for emails sent to this user.</p>
+        </div>
+      </header>
       <form class="panel-body" method="post" action="/admin/users/{{$u.ID}}/locale">
         <input type="hidden" name="_csrf" value="{{$csrf}}">
         <fieldset class="lang-pick">
@@ -104,8 +128,54 @@
           {{end}}
         </fieldset>
         <p class="help">Users can also change it from your app (<code>PATCH /v1/me {"locale": "tr"}</code>).</p>
-        <button class="btn" type="submit">Save language</button>
+        <button class="btn btn-primary mt-16" type="submit">Save language</button>
       </form>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <header>
+        <div class="panel-head">
+          <h2>Account details</h2>
+          <p class="panel-desc">Identity attributes and linked sign-in methods.</p>
+        </div>
+      </header>
+      <div class="panel-body">
+        <dl class="kv">
+          <dt>User ID</dt><dd class="mono">{{$u.ID}}</dd>
+          <dt>Name</dt><dd>{{if $u.Name}}{{$u.Name}}{{else}}<span class="muted">-</span>{{end}}</dd>
+          <dt>Language</dt><dd>{{if $u.Locale}}{{flag $u.Locale}} {{langName $u.Locale}}{{else}}{{flag .Default}} {{langName .Default}} <span class="muted">(instance default)</span>{{end}}</dd>
+          <dt>Roles</dt><dd>{{range $u.Roles}}<span class="tag tag-accent">{{.}}</span> {{else}}<span class="muted">No roles assigned</span>{{end}}</dd>
+          <dt>Password</dt><dd>{{if $u.HasPassword}}Set{{else}}None (social sign-in only){{end}}</dd>
+          <dt>Recovery codes</dt><dd class="num">{{if $u.MFAEnabled}}{{.RecoveryCodes}} unused{{else}}-{{end}}</dd>
+          <dt>Created</dt><dd class="num">{{date $u.CreatedAt}}</dd>
+          <dt>Last sign-in</dt><dd class="num">{{date $u.LastSignInAt}}</dd>
+          <dt>Linked providers</dt><dd>{{range .Identities}}<span class="tag">{{.Provider}}</span> {{else}}<span class="muted">None</span>{{end}}</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="panel danger-zone">
+      <header>
+        <div class="panel-head">
+          <h2>Danger zone</h2>
+          <p class="panel-desc">{{if $u.Disabled}}This account is currently disabled and cannot sign in.{{else}}Disabling an account revokes all active sessions and blocks future sign-ins.{{end}}</p>
+        </div>
+      </header>
+      <div class="panel-body">
+        {{if $u.Disabled}}
+        <form method="post" action="/admin/users/{{$u.ID}}/enable">
+          <input type="hidden" name="_csrf" value="{{$csrf}}">
+          <button class="btn btn-primary" type="submit">Enable account</button>
+        </form>
+        {{else}}
+        <form method="post" action="/admin/users/{{$u.ID}}/disable" data-confirm="Disable this account? The user is signed out immediately and cannot sign in.">
+          <input type="hidden" name="_csrf" value="{{$csrf}}">
+          <button class="btn btn-danger" type="submit">Disable account</button>
+        </form>
+        {{end}}
+      </div>
     </section>
   </div>
 </div>

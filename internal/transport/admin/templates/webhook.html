@@ -1,5 +1,5 @@
 {{define "content"}}{{$csrf := .CSRF}}{{with .Data}}{{$w := .W}}
-<p class="crumb"><a href="/admin/webhooks">Webhooks</a></p>
+<p class="crumb"><a href="/admin/webhooks">Webhooks</a> / {{$w.URL}}</p>
 <div class="head">
   <div>
     <h1 class="mono break">{{$w.URL}}</h1>
@@ -9,16 +9,20 @@
     {{if $w.Enabled}}<span class="tag tag-ok">Active</span>{{else}}<span class="tag">Paused</span>{{end}}
     <form method="post" action="/admin/webhooks/{{$w.ID}}/test" class="inline-form">
       <input type="hidden" name="_csrf" value="{{$csrf}}">
-      <button class="btn" type="submit"{{if not $w.Enabled}} disabled{{end}}>Send test event</button>
+      <button class="btn btn-primary" type="submit"{{if not $w.Enabled}} disabled{{end}}>Send test event</button>
     </form>
   </div>
 </div>
 
 {{with .Reveal}}
 <section class="panel reveal" aria-live="polite">
+  <header>
+    <div class="panel-head">
+      <h2>Signing secret</h2>
+      <p class="panel-desc">Store this secret in your receiver's environment and verify every incoming request with it.</p>
+    </div>
+  </header>
   <div class="panel-body">
-    <h2>Signing secret</h2>
-    <p>Store it in your receiver's environment and verify every request with it.</p>
     <div class="copy"><code>{{.Secret}}</code><button type="button" class="btn btn-small" data-copy="{{.Secret}}">Copy</button></div>
   </div>
 </section>
@@ -26,10 +30,15 @@
 
 <div class="grid grid-main">
   <section class="panel">
-    <header><h2>Recent deliveries</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Recent deliveries</h2>
+        <p class="panel-desc">Delivery attempts and retry status for this endpoint.</p>
+      </div>
+    </header>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>Event</th><th>Status</th><th class="hide-sm">Attempts</th><th>Queued</th><th></th></tr></thead>
+        <thead><tr><th>Event</th><th>Status</th><th class="hide-sm">Attempts</th><th>Queued</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
         {{range .Deliveries}}
           <tr>
@@ -43,7 +52,7 @@
             </td>
             <td class="hide-sm num">{{.Attempts}}</td>
             <td class="num">{{ago .CreatedAt}}</td>
-            <td>
+            <td class="cell-action">
               {{if or (eq .Status "failed") (eq .Status "retrying")}}
               <form method="post" action="/admin/webhooks/{{$w.ID}}/deliveries/{{.ID}}/retry" class="inline-form">
                 <input type="hidden" name="_csrf" value="{{$csrf}}">
@@ -53,7 +62,14 @@
             </td>
           </tr>
         {{else}}
-          <tr><td colspan="5" class="muted">Nothing delivered yet. Send a test event to try your endpoint.</td></tr>
+          <tr>
+            <td colspan="5">
+              <div class="empty-state">
+                <strong>No deliveries yet</strong>
+                <p>Click “Send test event” above to verify your receiver endpoint.</p>
+              </div>
+            </td>
+          </tr>
         {{end}}
         </tbody>
       </table>
@@ -62,7 +78,12 @@
 
   <div class="stack">
     <section class="panel">
-      <header><h2>Settings</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Endpoint settings</h2>
+          <p class="panel-desc">Update the target URL, subscribed events, or pause delivery.</p>
+        </div>
+      </header>
       <form method="post" action="/admin/webhooks/{{$w.ID}}" class="panel-body">
         <input type="hidden" name="_csrf" value="{{$csrf}}">
         <div class="field">
@@ -77,28 +98,42 @@
         <div class="field">
           <label class="switch"><input type="checkbox" name="enabled" {{if $w.Enabled}}checked{{end}}> Deliver events</label>
         </div>
-        <button class="btn btn-primary" type="submit">Save</button>
+        <button class="btn btn-primary" type="submit">Save changes</button>
       </form>
     </section>
 
     <section class="panel">
-      <header><h2>Signing secret</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Signing secret</h2>
+          <p class="panel-desc">Used to sign every request (HMAC-SHA256).</p>
+        </div>
+      </header>
       <div class="panel-body">
-        <p class="help">Used to sign every request (HMAC-SHA256). Rotating it takes effect immediately; update your receiver first or accept both secrets for a moment.</p>
-        <div class="row">
+        <p class="help">Rotating the secret takes effect immediately; update your receiver first or accept both secrets during rollout.</p>
+        <div class="row mt-16">
           <form method="post" action="/admin/webhooks/{{$w.ID}}/secret" class="inline-form">
             <input type="hidden" name="_csrf" value="{{$csrf}}">
             <button class="btn btn-small" type="submit">Show secret</button>
           </form>
           <form method="post" action="/admin/webhooks/{{$w.ID}}/rotate" class="inline-form" data-confirm="Rotate the signing secret? Requests signed with the old one stop verifying.">
             <input type="hidden" name="_csrf" value="{{$csrf}}">
-            <button class="btn btn-small" type="submit">Rotate</button>
+            <button class="btn btn-small" type="submit">Rotate secret</button>
           </form>
         </div>
       </div>
-      <form method="post" action="/admin/webhooks/{{$w.ID}}/delete" class="panel-body sep-top" data-confirm="Delete this endpoint and its queued deliveries?">
+    </section>
+
+    <section class="panel danger-zone">
+      <header>
+        <div class="panel-head">
+          <h2>Danger zone</h2>
+          <p class="panel-desc">Permanently delete this webhook endpoint and any queued deliveries.</p>
+        </div>
+      </header>
+      <form method="post" action="/admin/webhooks/{{$w.ID}}/delete" class="panel-body" data-confirm="Delete this endpoint and its queued deliveries?">
         <input type="hidden" name="_csrf" value="{{$csrf}}">
-        <button class="btn btn-danger btn-small" type="submit">Delete endpoint</button>
+        <button class="btn btn-danger" type="submit">Delete endpoint</button>
       </form>
     </section>
   </div>

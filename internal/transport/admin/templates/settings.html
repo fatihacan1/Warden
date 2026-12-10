@@ -2,21 +2,26 @@
 <div class="head">
   <div>
     <h1>Settings</h1>
-    <p class="lede">Turn features on or off and adjust policies. Saved changes apply to every replica within 15 seconds, without a restart.</p>
+    <p class="lede">Configure sign-up rules, bot protection, app origins, email links, and admin access. Saved changes apply to all replicas within 15 seconds without a restart.</p>
   </div>
-  <span class="tag {{if .Overridden}}tag-accent{{end}}">{{if .Overridden}}Saved here {{date .Since}}{{else}}Using environment values{{end}}</span>
+  <span class="tag {{if .Overridden}}tag-accent{{end}}">{{if .Overridden}}Saved in admin {{date .Since}}{{else}}Using environment values{{end}}</span>
 </div>
 
 <form method="post" action="/admin/settings" class="stack">
   <input type="hidden" name="_csrf" value="{{$csrf}}">
 
   <section class="panel">
-    <header><h2>Sign-up and sign-in</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Sign-up and sign-in</h2>
+        <p class="panel-desc">Control who can register, email domain policies, verification requirements, and password rules.</p>
+      </div>
+    </header>
     <div class="panel-body">
       <div class="toggle-row">
         <div>
           <h3>Allow sign-ups</h3>
-          <p class="help">When off, nobody can create a new account, with a password or with a social provider. Existing users can still sign in.</p>
+          <p class="help">When off, nobody can create a new account with a password or a social provider. Existing users can still sign in.</p>
         </div>
         <label class="switch"><input type="checkbox" name="allow_signup" {{if $s.AllowSignup}}checked{{end}} aria-label="Allow sign-ups"></label>
       </div>
@@ -27,17 +32,17 @@
         </div>
         <label class="switch"><input type="checkbox" name="require_work_email" {{if $s.RequireWorkEmail}}checked{{end}} aria-label="Require work email"></label>
       </div>
-      <div class="provider-grid">
+      <div class="provider-grid mb-0">
         <div class="field"><label for="work_email_extra_blocked">Extra blocked domains</label><textarea id="work_email_extra_blocked" name="work_email_extra_blocked" spellcheck="false">{{join $s.WorkEmailExtraBlocked "\n"}}</textarea><p class="help">One domain per line or comma separated. Subdomains are included.</p></div>
         <div class="field"><label for="work_email_allowed">Allowed domains</label><textarea id="work_email_allowed" name="work_email_allowed" spellcheck="false">{{join $s.WorkEmailAllowed "\n"}}</textarea><p class="help">Exceptions to blocked domains, including their subdomains.</p></div>
       </div>
-      <div class="field">
+      <div class="field mt-16">
         <label for="email_policy">Who can sign up</label>
         <select id="email_policy" name="email_policy">
           <option value="any" {{if ne $s.EmailPolicy "known"}}selected{{end}}>Any email address</option>
           <option value="known" {{if eq $s.EmailPolicy "known"}}selected{{end}}>Known email providers only</option>
         </select>
-        <p class="help">Known providers are large mailboxes such as Gmail, Outlook, Yahoo, iCloud and Proton. Throwaway addresses and unknown domains are refused. New accounts only; existing users can still sign in.</p>
+        <p class="help">Known providers are large mailboxes such as Gmail, Outlook, Yahoo, iCloud, and Proton. Throwaway addresses and unknown domains are refused for new accounts.</p>
       </div>
       <div class="toggle-row">
         <div>
@@ -49,18 +54,18 @@
       <div class="toggle-row">
         <div>
           <h3>Also let schools in</h3>
-          <p class="help">With known providers only: accept education domains such as .edu, .edu.tr, .ac.uk and .k12.tr.</p>
+          <p class="help">With known providers only: accept education domains such as <code>.edu</code>, <code>.edu.tr</code>, <code>.ac.uk</code>, and <code>.k12.tr</code>.</p>
         </div>
         <label class="switch"><input type="checkbox" name="email_allow_schools" {{if $s.EmailAllowSchools}}checked{{end}} aria-label="Also let schools in"></label>
       </div>
       <div class="provider-grid">
         <div class="field"><label for="email_allowed_domains">Always accepted domains</label><textarea id="email_allowed_domains" name="email_allowed_domains" spellcheck="false">{{join $s.EmailAllowedDomains "\n"}}</textarea><p class="help">With known providers only. One domain per line or comma separated. Subdomains are included.</p></div>
-        <div class="field"><label for="email_blocked_domains">Never accepted domains</label><textarea id="email_blocked_domains" name="email_blocked_domains" spellcheck="false">{{join $s.EmailBlockedDomains "\n"}}</textarea><p class="help">With known providers only. Wins over everything else. Subdomains are included.</p></div>
+        <div class="field"><label for="email_blocked_domains">Never accepted domains</label><textarea id="email_blocked_domains" name="email_blocked_domains" spellcheck="false">{{join $s.EmailBlockedDomains "\n"}}</textarea><p class="help">With known providers only. Overrides all other rules. Subdomains are included.</p></div>
       </div>
-      <div class="toggle-row">
+      <div class="toggle-row mt-16">
         <div>
           <h3>Hide existing accounts</h3>
-          <p class="help">Sign-up gives the same answer whether or not the address already has an account; the owner gets an email instead. Needs email verification.</p>
+          <p class="help">Sign-up returns the same response whether or not the address already has an account; the owner gets an email instead. Needs email verification.</p>
         </div>
         <label class="switch"><input type="checkbox" name="hide_existing_accounts" {{if $s.HideExistingAccounts}}checked{{end}} aria-label="Hide existing accounts"></label>
       </div>
@@ -78,28 +83,33 @@
         </div>
         <label class="switch"><input type="checkbox" name="check_breached_passwords" {{if $s.CheckBreachedPasswords}}checked{{end}} aria-label="Block breached passwords"></label>
       </div>
-      <div class="provider-grid">
+      <div class="provider-grid mt-16">
         <div class="field">
           <label for="password_min_length">Minimum password length</label>
           <input id="password_min_length" name="password_min_length" type="text" inputmode="numeric" value="{{$s.PasswordMinLength}}">
-          <p class="help">8 to 64. Applies to new and changed passwords.</p>
+          <p class="help">8 to 64 characters. Applies to new and changed passwords.</p>
         </div>
         <div class="field">
           <label for="lockout_threshold">Failed attempts before lockout</label>
           <input id="lockout_threshold" name="lockout_threshold" type="text" inputmode="numeric" value="{{$s.LockoutThreshold}}">
-          <p class="help">3 to 100. After this many wrong passwords from one client IP, that IP cannot sign in to the account for the lockout window; the owner can still sign in from elsewhere. After 5x this many from all IPs together, the account is locked for everyone.</p>
+          <p class="help">3 to 100. After this many wrong passwords from one IP, that IP is locked out for the lockout window. After 5x this many across all IPs, the account is locked for everyone.</p>
         </div>
       </div>
     </div>
   </section>
 
   <section class="panel">
-    <header><h2>Bot protection (Cloudflare Turnstile)</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Bot protection (Cloudflare Turnstile)</h2>
+        <p class="panel-desc">Verify human traffic on public authentication endpoints using a Cloudflare Turnstile widget.</p>
+      </div>
+    </header>
     <div class="panel-body">
       <div class="toggle-row">
         <div>
           <h3>Require the Turnstile check</h3>
-          <p class="help">Your app shows the Turnstile widget and sends its token with the request. Warden checks the token with Cloudflare on the server, using the secret key, together with the hostname and the action. If Cloudflare cannot be reached, the request is refused. Create a widget at <code>dash.cloudflare.com</code> &rarr; Turnstile.</p>
+          <p class="help">Your app renders the widget and sends its token. Warden verifies it with Cloudflare on the server using the secret key, hostname, and action. Create a widget at <code>dash.cloudflare.com</code> &rarr; Turnstile.</p>
         </div>
         <label class="switch"><input type="checkbox" name="turnstile_enabled" {{if $s.TurnstileEnabled}}checked{{end}} aria-label="Require the Turnstile check"></label>
       </div>
@@ -112,28 +122,28 @@
         <div class="field">
           <label for="turnstile_secret_key">Secret key</label>
           <input id="turnstile_secret_key" name="turnstile_secret_key" type="password" spellcheck="false" autocomplete="new-password" placeholder="{{if $s.TurnstileSecretHint}}Saved ({{$s.TurnstileSecretHint}}). Leave empty to keep it{{else}}Not set{{end}}">
-          <p class="help">Stays on the server and is stored encrypted. It is never shown again.</p>
-          {{if $s.TurnstileSecretHint}}<label class="check"><input type="checkbox" name="turnstile_secret_clear"> Remove the saved secret</label>{{end}}
+          <p class="help">Stored encrypted on the server and never shown again.</p>
+          {{if $s.TurnstileSecretHint}}<label class="check mt-16"><input type="checkbox" name="turnstile_secret_clear"> Remove the saved secret</label>{{end}}
         </div>
       </div>
-      <div class="field">
+      <div class="field mt-16">
         <label for="turnstile_hostnames">Accepted hostnames</label>
         <textarea id="turnstile_hostnames" name="turnstile_hostnames" spellcheck="false" placeholder="app.example.com&#10;www.example.com">{{join $s.TurnstileHostnames "\n"}}</textarea>
-        <p class="help">One per line. A token solved on any other site is rejected. Required in production. The Cloudflare test secret <code>1x0000000000000000000000000000000AA</code> skips this check and is refused in production.</p>
+        <p class="help">One per line. Tokens solved on any other site are rejected. Required in production. Cloudflare's test secret <code>1x0000000000000000000000000000000AA</code> skips this check and is refused in production.</p>
       </div>
-      <div class="toggle-row">
-        <div><h3>Sign-up</h3><p class="help">Action <code>signup</code>.</p></div>
+      <div class="toggle-row mt-16">
+        <div><h3>Sign-up</h3><p class="help">Require Turnstile on action <code>signup</code>.</p></div>
         <label class="switch"><input type="checkbox" name="turnstile_signup" {{if $s.TurnstileSignup}}checked{{end}} aria-label="Turnstile on sign-up"></label>
       </div>
       <div class="toggle-row">
-        <div><h3>Forgot password</h3><p class="help">Action <code>password_forgot</code>.</p></div>
+        <div><h3>Forgot password</h3><p class="help">Require Turnstile on action <code>password_forgot</code>.</p></div>
         <label class="switch"><input type="checkbox" name="turnstile_password_forgot" {{if $s.TurnstileForgot}}checked{{end}} aria-label="Turnstile on forgot password"></label>
       </div>
       <div class="toggle-row">
-        <div><h3>Resend verification email</h3><p class="help">Action <code>email_resend</code>.</p></div>
+        <div><h3>Resend verification email</h3><p class="help">Require Turnstile on action <code>email_resend</code>.</p></div>
         <label class="switch"><input type="checkbox" name="turnstile_email_resend" {{if $s.TurnstileResend}}checked{{end}} aria-label="Turnstile on resend verification email"></label>
       </div>
-      <fieldset class="lang-pick">
+      <fieldset class="lang-pick mt-16">
         <legend>Sign-in (action <code>signin</code>)</legend>
         <label class="choice"><input type="radio" name="turnstile_signin" value="off" {{if eq $s.TurnstileSignIn "off"}}checked{{end}}> <span>Never</span></label>
         <label class="choice"><input type="radio" name="turnstile_signin" value="after_failures" {{if eq $s.TurnstileSignIn "after_failures"}}checked{{end}}> <span>After failed attempts</span></label>
@@ -142,13 +152,18 @@
       <div class="field">
         <label for="turnstile_signin_after">Failed attempts before the check</label>
         <input id="turnstile_signin_after" name="turnstile_signin_after" type="text" inputmode="numeric" value="{{$s.TurnstileSignInAfter}}">
-        <p class="help">1 to 20. Counted per account and per client IP within the lockout window. When reached, sign-in returns <code>captcha_required</code> until a valid token is sent. Keep it below the lockout threshold.</p>
+        <p class="help">1 to 20. Counted per account and per client IP within the lockout window. Keep this below the lockout threshold.</p>
       </div>
     </div>
   </section>
 
   <section class="panel">
-    <header><h2>Apps that use this instance</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Apps that use this instance</h2>
+        <p class="panel-desc">Manage allowed OAuth redirect URIs, browser CORS origins, and publishable key enforcement.</p>
+      </div>
+    </header>
     <div class="panel-body provider-grid">
       <div class="field">
         <label for="allowed_redirect_uris">Allowed redirect URIs</label>
@@ -158,12 +173,12 @@
       <div class="field">
         <label for="cors_origins">Browser origins (CORS)</label>
         <textarea id="cors_origins" name="cors_origins" spellcheck="false" placeholder="https://app.example.com">{{join $s.CORSOrigins "\n"}}</textarea>
-        <p class="help">One per line. Web apps on these origins may call the API from the browser. Origins added to a publishable key are allowed too. Mobile and server apps need nothing here.</p>
+        <p class="help">One per line. Web apps on these origins may call the API from the browser. Origins on a publishable key are allowed automatically.</p>
       </div>
       <div class="toggle-row wide">
         <div>
           <h3>Require a publishable key</h3>
-          <p class="help">Reject public API calls that do not send a valid <code>X-Warden-Key</code>. Create keys on the <a href="/admin/api-keys">API keys</a> page and set them in your apps first, or they stop working.</p>
+          <p class="help">Reject public API calls that do not send a valid <code>X-Warden-Key</code>. Create keys on the <a href="/admin/api-keys">API keys</a> page and configure your apps first.</p>
         </div>
         <label class="switch"><input type="checkbox" name="require_publishable_key" {{if $s.RequirePublishableKey}}checked{{end}} aria-label="Require a publishable key"></label>
       </div>
@@ -171,7 +186,12 @@
   </section>
 
   <section class="panel">
-    <header><h2>Emails</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Emails</h2>
+        <p class="panel-desc">App branding and destination URLs used inside transactional emails.</p>
+      </div>
+    </header>
     <div class="panel-body">
       <div class="field">
         <label for="app_name">App name</label>
@@ -194,7 +214,12 @@
   </section>
 
   <section class="panel">
-    <header><h2>Language</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Language</h2>
+        <p class="panel-desc">Default language for transactional emails when a user has not chosen one.</p>
+      </div>
+    </header>
     <div class="panel-body">
       <fieldset class="lang-pick">
         <legend>Default email language</legend>
@@ -202,48 +227,58 @@
         <label class="choice"><input type="radio" name="default_locale" value="{{.Code}}" {{if eq $s.DefaultLocale .Code}}checked{{end}}> <span>{{flag .Code}} {{.Name}}</span></label>
         {{end}}
       </fieldset>
-      <p class="help">Used for users who have not picked a language. A user's language is set from the app (<code>locale</code> on sign-up or <code>PATCH /v1/me</code>), from their browser's language on sign-up, or on their page here. Edit the wording per language under <a href="/admin/emails">Emails</a>.</p>
+      <p class="help">A user's language can be set from your app (<code>locale</code> on sign-up or <code>PATCH /v1/me</code>), from their browser language on sign-up, or on their user page. Edit wording per language under <a href="/admin/emails">Emails</a>.</p>
     </div>
   </section>
 
   <section class="panel">
-    <header><h2>Security notifications</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Security notifications</h2>
+        <p class="panel-desc">Automated security alerts sent to users when unusual activity occurs.</p>
+      </div>
+    </header>
     <div class="panel-body">
       <div class="toggle-row">
         <div>
           <h3>Sign-in from a new device</h3>
-          <p class="help">Email the user the first time their account signs in from a browser or app it has not used in 180 days: device, IP, country (behind Cloudflare or a similar proxy), method and time, with a button that ends that session. A new account's first device never triggers it. At most 3 per account per hour.</p>
+          <p class="help">Email the user the first time their account signs in from a browser or app it has not used in 180 days (up to 3 per account per hour), with a button to end that session.</p>
         </div>
         <label class="switch"><input type="checkbox" name="notify_new_device" {{if $s.NotifyNewDevice}}checked{{end}} aria-label="Email on sign-in from a new device"></label>
       </div>
       <div class="toggle-row">
         <div>
           <h3>Account locked</h3>
-          <p class="help">Email the user once when wrong passwords reach the lockout threshold, so they learn someone is guessing.</p>
+          <p class="help">Email the user once when wrong passwords reach the lockout threshold so they know someone is guessing.</p>
         </div>
         <label class="switch"><input type="checkbox" name="notify_account_locked" {{if $s.NotifyAccountLocked}}checked{{end}} aria-label="Email when the account is locked"></label>
       </div>
-      <p class="help mb-0">Password and two-factor changes are always notified.</p>
+      <p class="help mb-0">Password and two-factor changes always notify the user.</p>
     </div>
   </section>
 
   <section class="panel">
-    <header><h2>Admin access</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Admin access</h2>
+        <p class="panel-desc">Optional IP allowlist for this admin dashboard and the admin API.</p>
+      </div>
+    </header>
     <div class="panel-body">
-      {{if .AllowlistForcedOff}}<p class="notice notice-err">ADMIN_IP_ALLOWLIST_DISABLED=true is set: the list below is ignored until you remove it and restart.</p>{{end}}
+      {{if .AllowlistForcedOff}}<p class="notice notice-err"><code>ADMIN_IP_ALLOWLIST_DISABLED=true</code> is set: the list below is ignored until you remove it and restart.</p>{{end}}
       <div class="toggle-row">
         <div>
           <h3>Only allow these addresses</h3>
-          <p class="help">Requests to this admin UI from any other address get 403. Turning it on adds your current address, <code>{{.MyIP}}</code>, so you cannot lock yourself out.</p>
+          <p class="help">Requests to this admin UI from any other address get 403. Turning it on automatically adds your current address (<code>{{.MyIP}}</code>) so you cannot lock yourself out.</p>
         </div>
         <label class="switch"><input type="checkbox" name="admin_ip_allowlist" {{if $s.AdminIPAllowlist}}checked{{end}} aria-label="Restrict admin access by IP"></label>
       </div>
       <div class="field">
         <label for="admin_allowed_ips">Allowed IPs and ranges</label>
         <textarea id="admin_allowed_ips" name="admin_allowed_ips" spellcheck="false" placeholder="203.0.113.7&#10;10.0.0.0/8">{{join $s.AdminAllowedIPs "\n"}}</textarea>
-        <p class="help">One per line: single addresses or CIDR ranges. The check uses the address that connects to this port; behind a reverse proxy that is the proxy.</p>
+        <p class="help">One per line: single IP addresses or CIDR ranges.</p>
       </div>
-      <p class="help mb-0"><strong>Do this at the network level first.</strong> Keep the admin port off the internet and reach it over a VPN, an SSH tunnel or a private network; a firewall or security group that only admits your office or VPN is stronger than any check inside the app. This list is a second layer. Locked out? Restart with <code>ADMIN_IP_ALLOWLIST_DISABLED=true</code>.</p>
+      <p class="help mb-0"><strong>Secure at the network level first:</strong> keep the admin port off the public internet behind a VPN, SSH tunnel, or firewall. If locked out, restart with <code>ADMIN_IP_ALLOWLIST_DISABLED=true</code>.</p>
     </div>
   </section>
 
@@ -253,11 +288,19 @@
 </form>
 
 {{if .Overridden}}
-<form method="post" action="/admin/settings/reset" class="mt-20" data-confirm="Discard the settings saved here and use the environment values again?">
-  <input type="hidden" name="_csrf" value="{{$csrf}}">
-  <button class="btn btn-small" type="submit">Reset to environment values</button>
-</form>
+<section class="panel danger-zone mt-20">
+  <header>
+    <div class="panel-head">
+      <h2>Danger zone</h2>
+      <p class="panel-desc">Discard all settings saved in the admin UI and revert to environment variables.</p>
+    </div>
+  </header>
+  <form method="post" action="/admin/settings/reset" class="panel-body" data-confirm="Discard the settings saved here and use the environment values again?">
+    <input type="hidden" name="_csrf" value="{{$csrf}}">
+    <button class="btn btn-danger" type="submit">Reset to environment values</button>
+  </form>
+</section>
 {{end}}
 
-<p class="help mt-20">Connections (database, Redis, S3, RabbitMQ, SMTP), secrets and rate limiting stay in environment variables: they hold credentials or need a restart. The Turnstile secret is the one exception: it is saved here encrypted with <code>ENCRYPTION_KEY</code>.</p>
+<p class="help mt-20">Infrastructure connections (database, Redis, S3, RabbitMQ, SMTP), secrets, and rate limits stay in environment variables because they hold credentials or require a restart. The Turnstile secret is saved here encrypted with <code>ENCRYPTION_KEY</code>.</p>
 {{end}}{{end}}
