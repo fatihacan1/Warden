@@ -1,11 +1,11 @@
 {{define "content"}}{{$csrf := .CSRF}}{{with .Data}}{{$k := .Key}}
-<p class="crumb"><a href="/admin/api-keys">API keys</a></p>
+<p class="crumb"><a href="/admin/api-keys">API keys</a> / {{$k.Name}}</p>
 <div class="head">
   <div>
     <h1>{{$k.Name}}</h1>
     <p class="lede row">
       {{if eq $k.Kind "secret"}}<span class="tag tag-accent">Secret key</span>{{else}}<span class="tag">Publishable key</span>{{end}}
-      {{if not $k.Active}}<span class="tag tag-err">Revoked {{date $k.RevokedAt}}</span>{{end}}
+      {{if not $k.Active}}<span class="tag tag-err">Revoked {{date $k.RevokedAt}}</span>{{else}}<span class="tag tag-ok">Active</span>{{end}}
       <span class="muted small">Created {{date $k.CreatedAt}} · last used {{if $k.LastUsedAt}}{{ago (deref $k.LastUsedAt)}}{{else}}never{{end}}</span>
     </p>
   </div>
@@ -13,7 +13,12 @@
 
 <div class="grid grid-main">
   <section class="panel">
-    <header><h2>Settings</h2></header>
+    <header>
+      <div class="panel-head">
+        <h2>Key settings</h2>
+        <p class="panel-desc">Update the display name and allowed browser origins.</p>
+      </div>
+    </header>
     {{if $k.Active}}
     <form method="post" action="/admin/api-keys/{{$k.ID}}" class="panel-body">
       <input type="hidden" name="_csrf" value="{{$csrf}}">
@@ -25,30 +30,40 @@
       <div class="field">
         <label for="origins">Allowed origins</label>
         <textarea id="origins" name="origins" spellcheck="false" rows="6" placeholder="https://app.example.com&#10;http://localhost:3000">{{join $k.AllowedOrigins "\n"}}</textarea>
-        <p class="help">One per line. Browsers on other origins get <code>origin_not_allowed</code>; these origins are also allowed by CORS. Empty means any origin, which mobile apps need.</p>
+        <p class="help">One per line. Browsers on other origins receive <code>origin_not_allowed</code>; these origins are also allowed by CORS. Empty means any origin (for mobile apps).</p>
       </div>
       {{end}}
-      <button class="btn btn-primary" type="submit">Save</button>
+      <button class="btn btn-primary" type="submit">Save changes</button>
     </form>
     {{else}}
-    <p class="panel-body muted mb-0">Revoked keys cannot be changed.</p>
+    <p class="panel-body muted mb-0">Revoked keys cannot be modified.</p>
     {{end}}
   </section>
 
   <div class="stack">
     <section class="panel">
-      <header><h2>Key</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Key value</h2>
+          <p class="panel-desc">Use this identifier in your app or verify which secret is active.</p>
+        </div>
+      </header>
       <div class="panel-body">
         <div class="copy"><code>{{$k.Hint}}</code>{{if eq $k.Kind "publishable"}}<button type="button" class="btn btn-small" data-copy="{{$k.Hint}}">Copy</button>{{end}}</div>
-        {{if eq $k.Kind "secret"}}<p class="help mb-0">Only the start and end are shown: Warden keeps a hash, not the key. Lost it? Create a new key and revoke this one.</p>{{end}}
+        {{if eq $k.Kind "secret"}}<p class="help mb-0">Only the prefix and suffix are shown because Warden stores a SHA-256 hash. If lost, create a new key and revoke this one.</p>{{end}}
       </div>
     </section>
+
     {{if $k.Active}}
     <section class="panel danger-zone">
-      <header><h2>Revoke</h2></header>
+      <header>
+        <div class="panel-head">
+          <h2>Danger zone</h2>
+          <p class="panel-desc">Revoking this key rejects requests across all replicas within 15 seconds. This cannot be undone.</p>
+        </div>
+      </header>
       <form method="post" action="/admin/api-keys/{{$k.ID}}/revoke" class="panel-body" data-confirm="Revoke {{$k.Name}}? Apps or services using it stop working immediately.">
         <input type="hidden" name="_csrf" value="{{$csrf}}">
-        <p class="help">Requests with this key are rejected on every replica within 15 seconds. This cannot be undone.</p>
         <button class="btn btn-danger" type="submit">Revoke key</button>
       </form>
     </section>
