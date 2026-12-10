@@ -41,7 +41,7 @@
       </header>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Device</th><th>Method</th><th class="hide-sm">IP address</th><th>Last used</th></tr></thead>
+          <thead><tr><th>Device</th><th>Method</th><th class="hide-sm">IP address</th><th>Last used</th><th><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
           {{range .Sessions}}
             <tr>
@@ -49,10 +49,16 @@
               <td><code>{{join .AMR " "}}</code></td>
               <td class="hide-sm mono">{{.IP}}</td>
               <td class="num" title="{{date .LastUsedAt}}">{{ago .LastUsedAt}}</td>
+              <td class="cell-action">
+                <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/sessions/{{.ID}}/revoke" data-confirm="Revoke this session?">
+                  <input type="hidden" name="_csrf" value="{{$csrf}}">
+                  <button class="btn btn-small" type="submit">Revoke</button>
+                </form>
+              </td>
             </tr>
           {{else}}
             <tr>
-              <td colspan="4">
+              <td colspan="5">
                 <div class="empty-state">
                   <strong>No active sessions</strong>
                   <p>This user is not currently signed in on any device.</p>
@@ -156,25 +162,113 @@
       </div>
     </section>
 
+    <section class="panel">
+      <header>
+        <div class="panel-head">
+          <h2>Edit profile</h2>
+          <p class="panel-desc">Update the user's display name.</p>
+        </div>
+      </header>
+      <form class="panel-body" method="post" action="/admin/users/{{$u.ID}}/profile">
+        <input type="hidden" name="_csrf" value="{{$csrf}}">
+        <div class="field">
+          <label for="profile-name">Display name</label>
+          <input id="profile-name" name="name" type="text" value="{{$u.Name}}" placeholder="Ada Lovelace" maxlength="120">
+        </div>
+        <button class="btn btn-primary" type="submit">Save profile</button>
+      </form>
+    </section>
+
+    {{if $u.Email}}
+    <section class="panel">
+      <header>
+        <div class="panel-head">
+          <h2>Email and password</h2>
+          <p class="panel-desc">Verify this email address or send the user a standard password reset link.</p>
+        </div>
+      </header>
+      <div class="panel-body">
+        <div class="row">
+          {{if not $u.EmailVerified}}
+          <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/verify-email">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <button class="btn" type="submit">Mark email as verified</button>
+          </form>
+          {{end}}
+          {{if not $u.Disabled}}
+          <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/password-reset" data-confirm="Send a password reset email to {{$u.Email}}?">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <button class="btn" type="submit">Send password reset email</button>
+          </form>
+          {{end}}
+        </div>
+        {{if $u.Disabled}}<p class="help mb-0">Disabled users cannot reset their password. Enable the account first if needed.</p>{{end}}
+      </div>
+    </section>
+    {{end}}
+
     <section class="panel danger-zone">
       <header>
         <div class="panel-head">
           <h2>Danger zone</h2>
-          <p class="panel-desc">{{if $u.Disabled}}This account is currently disabled and cannot sign in.{{else}}Disabling an account revokes all active sessions and blocks future sign-ins.{{end}}</p>
+          <p class="panel-desc">High-impact account actions. Some cannot be undone.</p>
         </div>
       </header>
-      <div class="panel-body">
-        {{if $u.Disabled}}
-        <form method="post" action="/admin/users/{{$u.ID}}/enable">
-          <input type="hidden" name="_csrf" value="{{$csrf}}">
-          <button class="btn btn-primary" type="submit">Enable account</button>
-        </form>
-        {{else}}
-        <form method="post" action="/admin/users/{{$u.ID}}/disable" data-confirm="Disable this account? The user is signed out immediately and cannot sign in.">
-          <input type="hidden" name="_csrf" value="{{$csrf}}">
-          <button class="btn btn-danger" type="submit">Disable account</button>
-        </form>
+      <div class="panel-body stack">
+        <div>
+          <h3>{{if $u.Disabled}}Enable account{{else}}Disable account{{end}}</h3>
+          <p class="help">{{if $u.Disabled}}This account is currently disabled and cannot sign in.{{else}}Disabling revokes all active sessions and blocks future sign-ins.{{end}}</p>
+          {{if $u.Disabled}}
+          <form class="mt-16" method="post" action="/admin/users/{{$u.ID}}/enable">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <button class="btn btn-primary" type="submit">Enable account</button>
+          </form>
+          {{else}}
+          <form class="mt-16" method="post" action="/admin/users/{{$u.ID}}/disable" data-confirm="Disable this account? The user is signed out immediately and cannot sign in.">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <button class="btn btn-danger" type="submit">Disable account</button>
+          </form>
+          {{end}}
+        </div>
+
+        {{if $u.MFAEnabled}}
+        <div class="sep-top mt-16">
+          <h3 class="mt-16">Reset two-factor authentication</h3>
+          <p class="help">Turns TOTP off, deletes recovery codes, revokes all active sessions, and notifies the user by email.</p>
+          <form class="mt-16" method="post" action="/admin/users/{{$u.ID}}/mfa/reset" data-confirm="Reset two-factor authentication? All active sessions will be revoked.">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <button class="btn btn-danger" type="submit">Reset two-factor</button>
+          </form>
+        </div>
         {{end}}
+
+        {{if .Identities}}
+        <div class="sep-top mt-16">
+          <h3 class="mt-16">Unlink social identities</h3>
+          <p class="help">Removes a linked provider. Refused if it is the user's only remaining sign-in method.</p>
+          <div class="row mt-16">
+            {{range .Identities}}
+            <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/identities/{{.Provider}}/unlink" data-confirm="Unlink {{.Provider}} from this account?">
+              <input type="hidden" name="_csrf" value="{{$csrf}}">
+              <button class="btn btn-danger btn-small" type="submit">Unlink {{.Provider}}</button>
+            </form>
+            {{end}}
+          </div>
+        </div>
+        {{end}}
+
+        <div class="sep-top mt-16">
+          <h3 class="mt-16">Delete user</h3>
+          <p class="help">Permanently deletes this user, all sessions, and linked identities. Type <strong>{{if $u.Email}}{{$u.Email}}{{else}}{{$u.ID}}{{end}}</strong> to confirm.</p>
+          <form class="mt-16" method="post" action="/admin/users/{{$u.ID}}/delete" data-confirm="Permanently delete this user? This cannot be undone.">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <div class="field">
+              <label for="confirm-delete-email">Confirm email</label>
+              <input id="confirm-delete-email" name="confirm_email" type="text" autocomplete="off" spellcheck="false" placeholder="{{if $u.Email}}{{$u.Email}}{{else}}{{$u.ID}}{{end}}" required>
+            </div>
+            <button class="btn btn-danger" type="submit">Delete user permanently</button>
+          </form>
+        </div>
       </div>
     </section>
   </div>

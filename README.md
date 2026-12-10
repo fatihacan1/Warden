@@ -160,7 +160,7 @@ The admin UI is how you configure an instance: switch features and providers on 
 
 - **Settings**: sign-ups, email verification, breached password check, password length, lockout, app name, email links, redirect URIs, CORS origins, publishable key enforcement, default email language, security notifications, admin IP allowlist. Applied to every replica within 15 seconds.
 - **Sign-in providers**: enable Google, Apple, GitHub or Discord and paste their credentials. The page shows the exact callback URL to register with each provider. Secrets are encrypted at rest and never displayed again.
-- **Users**: search with numbered pages, sessions per device, security log, roles, email language (with flags), disable, sign out everywhere.
+- **Users**: create users, search with numbered pages, edit profile name, sessions per device (revoke one or sign out everywhere), verify email, send password reset, reset 2FA, unlink social identities, security log, roles, email language (with flags), disable, delete.
 - **Emails**: every email and the shared layout, per language. Subject, HTML and plain text are edited in code editors with line numbers, HTML and template highlighting and click-to-insert variables; a sandboxed preview renders sample data, and you can send yourself a test. Broken templates are rejected before they are saved.
 - **API docs**: working examples (create the first user, sign in, update the profile, upload a photo, check a role, webhooks, GraphQL) with this instance's values, and the endpoint reference generated from the OpenAPI file, which you can download.
 - **API keys**: publishable keys for apps (bound to origins) and secret keys for backends; secrets are shown once.
