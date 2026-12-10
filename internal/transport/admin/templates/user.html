@@ -92,30 +92,6 @@
         </table>
       </div>
     </section>
-  </div>
-
-  <div class="stack">
-    <section class="panel">
-      <header>
-        <div class="panel-head">
-          <h2>Account details</h2>
-          <p class="panel-desc">Identity attributes and linked sign-in methods.</p>
-        </div>
-      </header>
-      <div class="panel-body">
-        <dl class="kv">
-          <dt>User ID</dt><dd class="mono">{{$u.ID}}</dd>
-          <dt>Name</dt><dd>{{if $u.Name}}{{$u.Name}}{{else}}<span class="muted">-</span>{{end}}</dd>
-          <dt>Language</dt><dd>{{if $u.Locale}}{{flag $u.Locale}} {{langName $u.Locale}}{{else}}{{flag .Default}} {{langName .Default}} <span class="muted">(instance default)</span>{{end}}</dd>
-          <dt>Roles</dt><dd>{{range $u.Roles}}<span class="tag tag-accent">{{.}}</span> {{else}}<span class="muted">No roles assigned</span>{{end}}</dd>
-          <dt>Password</dt><dd>{{if $u.HasPassword}}Set{{else}}None (social sign-in only){{end}}</dd>
-          <dt>Recovery codes</dt><dd class="num">{{if $u.MFAEnabled}}{{.RecoveryCodes}} unused{{else}}-{{end}}</dd>
-          <dt>Created</dt><dd class="num">{{date $u.CreatedAt}}</dd>
-          <dt>Last sign-in</dt><dd class="num">{{date $u.LastSignInAt}}</dd>
-          <dt>Linked providers</dt><dd>{{range .Identities}}<span class="tag">{{.Provider}}</span> {{else}}<span class="muted">None</span>{{end}}</dd>
-        </dl>
-      </div>
-    </section>
 
     <section class="panel">
       <header>
@@ -154,6 +130,30 @@
         <p class="help">Users can also change it from your app (<code>PATCH /v1/me {"locale": "tr"}</code>).</p>
         <button class="btn btn-primary mt-16" type="submit">Save language</button>
       </form>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="panel">
+      <header>
+        <div class="panel-head">
+          <h2>Account details</h2>
+          <p class="panel-desc">Identity attributes and linked sign-in methods.</p>
+        </div>
+      </header>
+      <div class="panel-body">
+        <dl class="kv">
+          <dt>User ID</dt><dd class="mono">{{$u.ID}}</dd>
+          <dt>Name</dt><dd>{{if $u.Name}}{{$u.Name}}{{else}}<span class="muted">-</span>{{end}}</dd>
+          <dt>Language</dt><dd>{{if $u.Locale}}{{flag $u.Locale}} {{langName $u.Locale}}{{else}}{{flag .Default}} {{langName .Default}} <span class="muted">(instance default)</span>{{end}}</dd>
+          <dt>Roles</dt><dd>{{range $u.Roles}}<span class="tag tag-accent">{{.}}</span> {{else}}<span class="muted">No roles assigned</span>{{end}}</dd>
+          <dt>Password</dt><dd>{{if $u.HasPassword}}Set{{else}}None (social sign-in only){{end}}</dd>
+          <dt>Recovery codes</dt><dd class="num">{{if $u.MFAEnabled}}{{.RecoveryCodes}} unused{{else}}-{{end}}</dd>
+          <dt>Created</dt><dd class="num">{{date $u.CreatedAt}}</dd>
+          <dt>Last sign-in</dt><dd class="num">{{date $u.LastSignInAt}}</dd>
+          <dt>Linked providers</dt><dd>{{range .Identities}}<span class="tag">{{.Provider}}</span> {{else}}<span class="muted">None</span>{{end}}</dd>
+        </dl>
+      </div>
     </section>
 
     <section class="panel danger-zone">
