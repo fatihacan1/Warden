@@ -287,6 +287,41 @@ func (s *Service) DisableTOTP(ctx context.Context, userID uuid.UUID, code string
 	return err
 }
 
+// AdminDisableTOTP turns two-factor authentication off for a user on behalf of
+// an operator, deletes recovery codes, revokes all sessions, and notifies the user.
+func (s *Service) AdminDisableTOTP(ctx context.Context, userID uuid.UUID, actor string, meta domain.RequestMeta) error {
+	var u *domain.User
+	err := s.Store.InTx(ctx, func(tx *store.Store) error {
+		var err error
+		u, err = tx.GetUserByIDForUpdate(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if !u.MFAEnabled() {
+			return domain.ErrMFANotEnabled
+		}
+		if err := tx.DisableTOTP(ctx, userID); err != nil {
+			return err
+		}
+		if err := s.Events.Event(ctx, tx, events.UserMFADisabled, userID, map[string]any{"actor": actor}); err != nil {
+			return err
+		}
+		if u.Email != "" {
+			return s.Events.Email(ctx, tx, u.Email, s.locale(u), mailer.TemplateMFAChanged, map[string]string{"Action": "disabled", "When": i18n.Time(time.Now(), s.locale(u))})
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := s.RevokeAllSessions(ctx, userID, uuid.Nil, domain.RevokeAdmin, meta); err != nil {
+		return err
+	}
+	s.Redis.Del(ctx, "mfa:setup:"+userID.String())
+	s.audit(ctx, userID, "user.mfa_disabled", meta, map[string]any{"actor": actor})
+	return nil
+}
+
 // RegenerateRecoveryCodes replaces recovery codes; requires a TOTP code.
 func (s *Service) RegenerateRecoveryCodes(ctx context.Context, userID uuid.UUID, code string, meta domain.RequestMeta) ([]string, error) {
 	u, err := s.Store.GetUserByID(ctx, userID)

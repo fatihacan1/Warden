@@ -122,6 +122,51 @@ func (s *Service) VerifyEmail(ctx context.Context, tok string, meta domain.Reque
 	return err
 }
 
+// AdminMarkEmailVerified marks an unverified user's email as verified on behalf
+// of an operator, emitting the same event and audit record as normal verification.
+func (s *Service) AdminMarkEmailVerified(ctx context.Context, userID uuid.UUID, actor string, meta domain.RequestMeta) error {
+	err := s.Store.InTx(ctx, func(tx *store.Store) error {
+		u, err := tx.GetUserByIDForUpdate(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if u.Email == "" {
+			return domain.ErrValidation.WithMessage("User has no email address.")
+		}
+		if u.EmailVerified() {
+			return domain.ErrValidation.WithMessage("Email is already verified.")
+		}
+		if err := tx.MarkEmailVerified(ctx, userID, time.Now()); err != nil {
+			return err
+		}
+		return s.Events.Event(ctx, tx, events.UserEmailVerified, userID, map[string]any{"email": u.Email, "actor": actor})
+	})
+	if err == nil {
+		s.audit(ctx, userID, "user.email_verified", meta, map[string]any{"actor": actor})
+	}
+	return err
+}
+
+// AdminSendPasswordReset emails a password reset link to the user using the
+// standard reset flow without exposing any token to the operator.
+func (s *Service) AdminSendPasswordReset(ctx context.Context, userID uuid.UUID, actor string, meta domain.RequestMeta) error {
+	u, err := s.Store.GetUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if u.Email == "" {
+		return domain.ErrValidation.WithMessage("User has no email address.")
+	}
+	if u.Disabled() {
+		return domain.ErrValidation.WithMessage("Disabled users cannot reset their password.")
+	}
+	if err := s.sendResetLink(ctx, u, mailer.TemplateResetPassword); err != nil {
+		return err
+	}
+	s.audit(ctx, userID, "user.password_reset_requested", meta, map[string]any{"actor": actor})
+	return nil
+}
+
 // ForgotPassword emails a reset link. It always succeeds from the caller's
 // point of view so it cannot be used to discover registered emails.
 func (s *Service) ForgotPassword(ctx context.Context, rawEmail string, meta domain.RequestMeta) error {

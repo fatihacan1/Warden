@@ -332,15 +332,17 @@ func (s *Service) SetRoles(ctx context.Context, userID uuid.UUID, roles []string
 	return err
 }
 
-// CreateUserInput is a user created by a backend (server API, gRPC) rather
-// than by the user signing up.
+// CreateUserInput is a user created by a backend (server API, gRPC, admin UI)
+// rather than by the user signing up.
 type CreateUserInput struct {
-	Email         string
-	Password      string // optional: without one the user signs in socially or resets it
-	Name          string
-	Roles         []string
-	EmailVerified bool
-	Locale        string
+	Email                  string
+	Password               string // optional: without one the user signs in socially or resets it
+	Name                   string
+	Roles                  []string
+	EmailVerified          bool
+	Locale                 string
+	SkipVerificationEmail  bool // admin UI: do not send verification email even if a password is set
+	ForceVerificationEmail bool // admin UI: send verification email even if no password is set
 }
 
 // CreateUser creates an account on behalf of an operator. It ignores the
@@ -375,7 +377,7 @@ func (s *Service) CreateUser(ctx context.Context, in CreateUserInput, actor stri
 		if err := s.Events.Event(ctx, tx, events.UserCreated, u.ID, map[string]any{"email": u.Email, "method": "server", "actor": actor}); err != nil {
 			return err
 		}
-		if !in.EmailVerified && u.HasPassword() {
+		if !in.EmailVerified && (in.ForceVerificationEmail || (u.HasPassword() && !in.SkipVerificationEmail)) {
 			return s.queueVerificationEmail(ctx, tx, u)
 		}
 		return nil
@@ -394,6 +396,40 @@ func (s *Service) AdminUpdateProfile(ctx context.Context, userID uuid.UUID, name
 		s.audit(ctx, userID, "admin.profile_changed", domain.RequestMeta{}, map[string]any{"actor": actor})
 	}
 	return u, err
+}
+
+// AdminDeleteUser permanently deletes a user account on behalf of an operator
+// without requiring the user's password.
+func (s *Service) AdminDeleteUser(ctx context.Context, userID uuid.UUID, actor string, meta domain.RequestMeta) error {
+	u, err := s.Store.GetUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	sessions, err := s.Store.ListActiveSessions(ctx, userID)
+	if err != nil {
+		return err
+	}
+	err = s.Store.InTx(ctx, func(tx *store.Store) error {
+		if err := tx.DeleteUser(ctx, userID); err != nil {
+			return err
+		}
+		return s.Events.Event(ctx, tx, events.UserDeleted, userID, map[string]any{"actor": actor})
+	})
+	if err != nil {
+		return err
+	}
+	ids := make([]uuid.UUID, 0, len(sessions))
+	for _, sess := range sessions {
+		ids = append(ids, sess.ID)
+	}
+	s.markRevoked(ctx, ids...)
+	if u.AvatarKey != "" {
+		if err := s.Objects.Delete(context.WithoutCancel(ctx), u.AvatarKey); err != nil {
+			s.Log.Warn("avatar delete failed", "key", u.AvatarKey, "err", err)
+		}
+	}
+	s.audit(ctx, userID, "user.deleted", meta, map[string]any{"actor": actor})
+	return nil
 }
 
 // FindUserByEmail returns the user with this email.
