@@ -187,12 +187,20 @@ func (s *Server) routes() {
 	g.Post("/providers/:name", s.originCheck, s.csrf, s.saveProvider)
 	g.Post("/providers/:name/reset", s.originCheck, s.csrf, s.resetProvider)
 	g.Get("/users", s.usersPage)
+	g.Post("/users", s.originCheck, s.csrf, s.createUser)
 	g.Get("/users/:id", s.userPage)
+	g.Post("/users/:id/profile", s.originCheck, s.csrf, s.updateUserProfile)
 	g.Post("/users/:id/disable", s.originCheck, s.csrf, s.disableUser)
 	g.Post("/users/:id/enable", s.originCheck, s.csrf, s.enableUser)
 	g.Post("/users/:id/revoke", s.originCheck, s.csrf, s.revokeUser)
+	g.Post("/users/:id/sessions/:sid/revoke", s.originCheck, s.csrf, s.revokeUserSession)
+	g.Post("/users/:id/verify-email", s.originCheck, s.csrf, s.verifyUserEmail)
+	g.Post("/users/:id/password-reset", s.originCheck, s.csrf, s.sendUserPasswordReset)
+	g.Post("/users/:id/mfa/reset", s.originCheck, s.csrf, s.resetUserMFA)
+	g.Post("/users/:id/identities/:provider/unlink", s.originCheck, s.csrf, s.unlinkUserIdentity)
 	g.Post("/users/:id/roles", s.originCheck, s.csrf, s.rolesUser)
 	g.Post("/users/:id/locale", s.originCheck, s.csrf, s.localeUser)
+	g.Post("/users/:id/delete", s.originCheck, s.csrf, s.deleteUser)
 	g.Get("/keys", s.keysPage)
 	g.Post("/keys/rotate", s.originCheck, s.csrf, s.rotateKeys)
 	g.Get("/setup", s.setupPage)
@@ -390,7 +398,15 @@ var flashes = map[string]string{
 	"emailtest":      "Test email sent.",
 	"settings":       "Settings saved. They apply to every replica within 15 seconds.",
 	"settingsip":     "Settings saved. Your current address was added to the admin allowlist so you stay signed in.",
-	"locale":         "Email language updated.",
+	"locale":           "Email language updated.",
+	"usercreated":      "User created.",
+	"profile":          "Profile updated.",
+	"sessionrevoked":   "Session revoked.",
+	"emailverified":    "Email marked as verified.",
+	"passwordreset":    "Password reset email sent.",
+	"mfareset":         "Two-factor authentication reset and all sessions revoked.",
+	"identityunlinked": "Social identity unlinked.",
+	"userdeleted":      "User permanently deleted.",
 	"inboxdeleted":   "Email deleted from the Inbox.",
 	"inboxcleared":   "Inbox emptied.",
 	"envreset":       "Admin overrides removed. Environment values apply again.",

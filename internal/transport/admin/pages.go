@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 
+	"github.com/fatihacan1/warden/internal/auth"
 	"github.com/fatihacan1/warden/internal/config"
 	"github.com/fatihacan1/warden/internal/domain"
 	"github.com/fatihacan1/warden/internal/i18n"
@@ -237,14 +238,124 @@ func (s *Server) localeUser(c fiber.Ctx) error {
 }
 
 func (s *Server) rolesUser(c fiber.Ctx) error {
+	roles := parseRoles(c.FormValue("roles"))
+	return s.userAction(c, func(id uuid.UUID) error { return s.Auth.SetRoles(c.Context(), id, roles, "admin_ui") },
+		"admin.roles_set", "roles")
+}
+
+func parseRoles(raw string) []string {
 	var roles []string
-	for _, r := range strings.Split(c.FormValue("roles"), ",") {
+	for _, r := range strings.Split(raw, ",") {
 		if r = strings.ToLower(strings.TrimSpace(r)); r != "" {
 			roles = append(roles, r)
 		}
 	}
-	return s.userAction(c, func(id uuid.UUID) error { return s.Auth.SetRoles(c.Context(), id, roles, "admin_ui") },
-		"admin.roles_set", "roles")
+	return roles
+}
+
+func (s *Server) createUser(c fiber.Ctx) error {
+	verified := c.FormValue("email_verified") == "on"
+	sendVerif := c.FormValue("send_verification") == "on"
+	u, err := s.Auth.CreateUser(c.Context(), auth.CreateUserInput{
+		Email:                  c.FormValue("email"),
+		Name:                   c.FormValue("name"),
+		Password:               c.FormValue("password"),
+		Roles:                  parseRoles(c.FormValue("roles")),
+		EmailVerified:          verified,
+		SkipVerificationEmail:  !verified && !sendVerif,
+		ForceVerificationEmail: !verified && sendVerif,
+	}, "admin_ui", domain.RequestMeta{IP: c.IP(), UserAgent: c.Get(fiber.HeaderUserAgent)})
+	if err != nil {
+		return backErr(c, "/admin/users#create-user", err)
+	}
+	s.audit(c, "admin.user_created", map[string]any{"user_id": u.ID})
+	return back(c, "/admin/users/"+u.ID.String(), "usercreated")
+}
+
+func (s *Server) updateUserProfile(c fiber.Ctx) error {
+	return s.userAction(c, func(id uuid.UUID) error {
+		_, err := s.Auth.AdminUpdateProfile(c.Context(), id, c.FormValue("name"), "admin_ui")
+		return err
+	}, "admin.profile_changed", "profile")
+}
+
+func (s *Server) revokeUserSession(c fiber.Ctx) error {
+	id, err := parseUserID(c)
+	if err != nil {
+		return err
+	}
+	sid, err := uuid.Parse(c.Params("sid"))
+	if err != nil {
+		return fiber.ErrNotFound
+	}
+	path := "/admin/users/" + id.String()
+	if err := s.Auth.RevokeSession(c.Context(), id, sid, domain.RevokeAdmin, domain.RequestMeta{IP: c.IP()}); err != nil {
+		return backErr(c, path, err)
+	}
+	s.audit(c, "admin.session_revoke", map[string]any{"user_id": id, "session_id": sid})
+	return back(c, path, "sessionrevoked")
+}
+
+func (s *Server) verifyUserEmail(c fiber.Ctx) error {
+	return s.userAction(c, func(id uuid.UUID) error {
+		return s.Auth.AdminMarkEmailVerified(c.Context(), id, "admin_ui", domain.RequestMeta{IP: c.IP()})
+	}, "admin.email_verified", "emailverified")
+}
+
+func (s *Server) sendUserPasswordReset(c fiber.Ctx) error {
+	return s.userAction(c, func(id uuid.UUID) error {
+		return s.Auth.AdminSendPasswordReset(c.Context(), id, "admin_ui", domain.RequestMeta{IP: c.IP()})
+	}, "admin.password_reset_sent", "passwordreset")
+}
+
+func (s *Server) resetUserMFA(c fiber.Ctx) error {
+	return s.userAction(c, func(id uuid.UUID) error {
+		return s.Auth.AdminDisableTOTP(c.Context(), id, "admin_ui", domain.RequestMeta{IP: c.IP()})
+	}, "admin.mfa_reset", "mfareset")
+}
+
+func (s *Server) unlinkUserIdentity(c fiber.Ctx) error {
+	id, err := parseUserID(c)
+	if err != nil {
+		return err
+	}
+	provider := strings.TrimSpace(c.Params("provider"))
+	if provider == "" {
+		return fiber.ErrNotFound
+	}
+	path := "/admin/users/" + id.String()
+	if err := s.Auth.UnlinkIdentity(c.Context(), id, provider, domain.RequestMeta{IP: c.IP()}); err != nil {
+		return backErr(c, path, err)
+	}
+	s.audit(c, "admin.identity_unlinked", map[string]any{"user_id": id, "provider": provider})
+	return back(c, path, "identityunlinked")
+}
+
+func (s *Server) deleteUser(c fiber.Ctx) error {
+	id, err := parseUserID(c)
+	if err != nil {
+		return err
+	}
+	u, err := s.Store.GetUserByID(c.Context(), id)
+	if errors.Is(err, domain.ErrNotFound) {
+		return fiber.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	path := "/admin/users/" + id.String()
+	expected := u.Email
+	if expected == "" {
+		expected = id.String()
+	}
+	if strings.TrimSpace(c.FormValue("confirm_email")) != expected {
+		return backErr(c, path, errors.New("Type the user's exact email address to confirm deletion."))
+	}
+	if err := s.Auth.AdminDeleteUser(c.Context(), id, "admin_ui", domain.RequestMeta{IP: c.IP()}); err != nil {
+		return backErr(c, path, err)
+	}
+	s.audit(c, "admin.user_deleted", map[string]any{"user_id": id})
+	return back(c, "/admin/users", "userdeleted")
 }
 
 // ---------------------------------------------------------------------------
