@@ -6,7 +6,7 @@
   </div>
   {{if eq .Mode "smtp"}}<span class="tag tag-ok">SMTP: sending as {{.From}}</span>
   {{else if eq .Mode "direct"}}<span class="tag tag-warn">Direct delivery (may land in spam)</span>
-  {{else if eq .Mode "inbox"}}<a class="tag tag-warn" href="/admin/inbox">Test mode: emails go to Inbox</a>
+  {{else if eq .Mode "inbox"}}<a class="tag tag-warn" href="/admin/inbox">Test mode: emails go to the Inbox</a>
   {{else}}<span class="tag tag-warn">Emails go to the log</span>{{end}}
 </div>
 
