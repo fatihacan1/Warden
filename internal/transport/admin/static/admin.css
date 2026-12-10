@@ -66,7 +66,7 @@ h1 { font-size: 24px; line-height: 1.25; font-weight: 700; margin: 0; letter-spa
 h2 { font-size: 16px; line-height: 1.35; font-weight: 650; margin: 0 0 12px; letter-spacing: -0.01em; }
 h3 { font-size: 14px; line-height: 1.4; font-weight: 600; margin: 0 0 6px; }
 p { margin: 0 0 12px; }
-code, .mono { font-family: var(--mono); font-size: 13px; }
+code, .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
 .muted { color: var(--ink-3); }
 .lede { color: var(--ink-2); font-size: 14px; max-width: 68ch; }
 .num { font-variant-numeric: tabular-nums; }
@@ -231,6 +231,8 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
   background: var(--paper);
   box-shadow: var(--shadow-sm);
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 .panel > header,
 .panel > form > header {
@@ -273,6 +275,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th {
+  position: relative;
   text-align: left;
   font-weight: 600;
   color: var(--ink-3);
@@ -489,8 +492,8 @@ pre {
   font: 13px/1.5 var(--mono);
   margin: 0 0 16px;
 }
-ol.steps { padding-left: 20px; margin: 0 0 16px; }
-ol.steps li { margin-bottom: 6px; }
+ol.steps { padding-left: 20px; margin: 0 0 16px; min-width: 0; }
+ol.steps li { margin-bottom: 6px; overflow-wrap: anywhere; }
 .login-card { padding: 28px; }
 .login-mark { margin-bottom: 16px; }
 .login-lede { margin: 8px 0 22px; }
@@ -714,11 +717,11 @@ pre.code-sample .tok-comment { color: var(--ink-3); font-style: italic; }
 
 /* Responsive breakpoints */
 @media (max-width: 1080px) {
-  .grid-main, .grid-tokens, .editor, .code-pair { grid-template-columns: 1fr; }
+  .grid-main, .grid-tokens, .editor, .code-pair { grid-template-columns: minmax(0, 1fr); }
   .preview-frame { height: 70vh; min-height: 460px; }
 }
 @media (max-width: 960px) {
-  .provider-grid { grid-template-columns: 1fr; }
+  .provider-grid { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stat:nth-child(3n+1) { border-left: 0; }
   .stat:nth-child(n+4) { border-top: 1px solid var(--line); }
@@ -745,7 +748,7 @@ pre.code-sample .tok-comment { color: var(--ink-3); font-style: italic; }
   .stat:nth-child(3n+1) { border-left: 1px solid var(--line); }
   .stat:nth-child(odd) { border-left: 0; }
   .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
-  .choices { grid-template-columns: 1fr; }
+  .choices { grid-template-columns: minmax(0, 1fr); }
   .perm-row { flex-direction: column; align-items: flex-start; }
   .preview-frame { height: 420px; min-height: 360px; }
   .doc-h { margin-top: 28px; }
