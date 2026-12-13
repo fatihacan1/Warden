@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/mail"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -57,7 +58,14 @@ type Deps struct {
 type Service struct {
 	Deps
 	cfg *config.Config
+
+	bgMu     sync.Mutex
+	bgClosed bool
+	bg       sync.WaitGroup
 }
+
+// backgroundTimeout bounds work started off the request path.
+const backgroundTimeout = 30 * time.Second
 
 func New(d Deps) *Service {
 	return &Service{Deps: d, cfg: d.Config}
@@ -114,6 +122,56 @@ func cleanName(n string) string {
 		n = string([]rune(n)[:100])
 	}
 	return n
+}
+
+// background runs fn off the request path. It keeps the caller's context
+// values but not its cancellation, is bounded by backgroundTimeout, logs errors
+// and recovers panics. Wait drains it on shutdown; once Wait has been called fn
+// runs inline instead, so nothing is dropped.
+func (s *Service) background(ctx context.Context, name string, fn func(context.Context) error) {
+	run := func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), backgroundTimeout)
+		defer cancel()
+		defer func() {
+			if r := recover(); r != nil {
+				s.Log.Error(name+" panicked", "panic", r)
+			}
+		}()
+		if err := fn(ctx); err != nil {
+			s.Log.Error(name+" failed", "err", err)
+		}
+	}
+	s.bgMu.Lock()
+	if s.bgClosed {
+		s.bgMu.Unlock()
+		run()
+		return
+	}
+	s.bg.Add(1)
+	s.bgMu.Unlock()
+	go func() {
+		defer s.bg.Done()
+		run()
+	}()
+}
+
+// Wait blocks until background work has finished or ctx is done. Call it on
+// shutdown, after the transports have stopped and before the stores close.
+func (s *Service) Wait(ctx context.Context) error {
+	s.bgMu.Lock()
+	s.bgClosed = true
+	s.bgMu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		s.bg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // lockoutKey avoids storing raw emails in Redis.

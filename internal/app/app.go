@@ -288,6 +288,11 @@ func (a *App) Run(ctx context.Context) error {
 		if err := a.Admin.Shutdown(sctx); err != nil {
 			a.Log.Error("admin shutdown", "err", err)
 		}
+		// Background auth work (forgot password) writes to Postgres and
+		// Redis, so it must finish before a.Close.
+		if err := a.Auth.Wait(sctx); err != nil {
+			a.Log.Error("auth background work", "err", err)
+		}
 		stopWorkers()
 		return nil
 	})

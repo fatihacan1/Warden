@@ -169,11 +169,22 @@ func (s *Service) AdminSendPasswordReset(ctx context.Context, userID uuid.UUID, 
 
 // ForgotPassword emails a reset link. It always succeeds from the caller's
 // point of view so it cannot be used to discover registered emails.
+//
+// The lookup and the email run in the background: storing a token and queueing
+// the email takes tens of milliseconds, an unknown address almost none, so
+// doing it inline would let the response time tell the two apart.
 func (s *Service) ForgotPassword(ctx context.Context, rawEmail string, meta domain.RequestMeta) error {
 	email, ok := normalizeEmail(rawEmail)
 	if !ok {
 		return nil
 	}
+	s.background(ctx, "forgot password", func(ctx context.Context) error {
+		return s.forgotPassword(ctx, email, meta)
+	})
+	return nil
+}
+
+func (s *Service) forgotPassword(ctx context.Context, email string, meta domain.RequestMeta) error {
 	u, err := s.Store.GetUserByEmail(ctx, email)
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil
