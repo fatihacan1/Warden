@@ -208,6 +208,75 @@ func TestAccountLockout(t *testing.T) {
 	}
 }
 
+func TestPasswordResetLiftsLockout(t *testing.T) {
+	owner := newClient(t)
+	email := randEmail()
+	owner.signUp(email, pw)
+
+	// Lock the account account-wide and from the owner's own address.
+	for i := range 5 {
+		owner.do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": fmt.Sprintf("typo-%d-xxxx", i)}, "")
+	}
+	for i := range 20 {
+		newClient(t).do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": fmt.Sprintf("guess-%d-xxxx", i)}, "")
+	}
+	if r := newClient(t).do("POST", "/v1/auth/signin", map[string]string{"email": email, "password": pw}, ""); r.Status != 429 {
+		t.Fatalf("expected the account to be locked, got %d", r.Status)
+	}
+
+	// The address is stored lowercase; asking with another case must reach it.
+	if r := owner.do("POST", "/v1/auth/password/forgot", map[string]string{"email": strings.ToUpper(email)}, ""); r.Status != 202 {
+		t.Fatalf("forgot: %d", r.Status)
+	}
+	const newPw = "a fresh passphrase after lockout"
+	if r := owner.do("POST", "/v1/auth/password/reset", map[string]string{"token": tokenFor(t, email, "reset-password"), "password": newPw}, ""); r.Status != 200 {
+		t.Fatalf("reset: %d %s", r.Status, r.Body)
+	}
+	if r := owner.do("POST", "/v1/auth/signin", map[string]string{"email": strings.ToUpper(email), "password": newPw}, ""); r.Status != 200 {
+		t.Fatalf("lockout survived the password reset: %d %s", r.Status, r.Body)
+	}
+}
+
+// The forgot-password response must not wait for the token and the email, or
+// its timing tells a registered address from an unknown one.
+func TestForgotPasswordDoesNotWaitForEmail(t *testing.T) {
+	c := newClient(t)
+	email := randEmail()
+	c.signUp(email, pw)
+
+	// Hold writes to the outbox: a handler that queued the email inline would
+	// block here until the lock is released.
+	ctx := context.Background()
+	tx, err := A.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `LOCK TABLE outbox IN EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	for _, addr := range []string{email, randEmail()} {
+		done := make(chan int, 1)
+		go func() {
+			done <- newClient(t).do("POST", "/v1/auth/password/forgot", map[string]string{"email": addr}, "").Status
+		}()
+		select {
+		case status := <-done:
+			if status != 202 {
+				t.Fatalf("forgot %s: %d", addr, status)
+			}
+		case <-time.After(3 * time.Second):
+			_ = tx.Rollback(ctx)
+			t.Fatal("forgot password waited for the email to be queued")
+		}
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Once the outbox is free the email still arrives.
+	tokenFor(t, email, "reset-password")
+}
+
 func TestIPRateLimit(t *testing.T) {
 	c := newClient(t)
 	limited := false
