@@ -267,6 +267,21 @@ var funcs = template.FuncMap{
 		}
 		return "-"
 	},
+	"shortDate": func(t any) string {
+		switch v := t.(type) {
+		case time.Time:
+			if v.IsZero() {
+				return "-"
+			}
+			return v.UTC().Format("2006-01-02")
+		case *time.Time:
+			if v == nil {
+				return "-"
+			}
+			return v.UTC().Format("2006-01-02")
+		}
+		return "-"
+	},
 	"ago": func(t time.Time) string {
 		d := time.Since(t)
 		switch {

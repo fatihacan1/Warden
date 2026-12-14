@@ -15,9 +15,9 @@
         {{if $u.Disabled}}<span class="tag tag-err">Disabled</span>{{else}}<span class="tag tag-ok">Active</span>{{end}}
         {{if $u.EmailVerified}}<span class="tag tag-ok">Email verified</span>{{else if $u.Email}}<span class="tag tag-warn">Email unverified</span>{{end}}
         {{if $u.MFAEnabled}}<span class="tag">Two-factor on</span>{{end}}
-        <span>Created {{date $u.CreatedAt}}</span>
+        <span class="num nowrap">Created {{date $u.CreatedAt}}</span>
         <span>·</span>
-        <span>Last sign-in {{date $u.LastSignInAt}}</span>
+        <span class="num nowrap">Last sign-in {{date $u.LastSignInAt}}</span>
       </div>
     </div>
   </div>
@@ -40,14 +40,14 @@
         <span class="tag num">{{len .Sessions}} active</span>
       </header>
       <div class="table-wrap">
-        <table>
-          <thead><tr><th>Device</th><th>Method</th><th class="hide-sm">IP address</th><th>Last used</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <table class="data-table">
+          <thead><tr><th>Device</th><th>Method</th><th class="hide-sm">IP address</th><th>Last used</th><th class="cell-action"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
           {{range .Sessions}}
             <tr>
-              <td>{{with device .UserAgent}}{{.}}{{else}}<span class="muted">Unknown device</span>{{end}}{{if .UserAgent}}<br><span class="muted small" title="{{.UserAgent}}">{{printf "%.60s" .UserAgent}}</span>{{end}}</td>
+              <td>{{with device .UserAgent}}{{.}}{{else}}<span class="muted">Unknown device</span>{{end}}{{if .UserAgent}}<span class="muted small ua-line" title="{{.UserAgent}}">{{.UserAgent}}</span>{{end}}</td>
               <td><code>{{join .AMR " "}}</code></td>
-              <td class="hide-sm mono">{{.IP}}</td>
+              <td class="hide-sm mono cell-ip cell-ellipsis" title="{{.IP}}">{{.IP}}</td>
               <td class="num" title="{{date .LastUsedAt}}">{{ago .LastUsedAt}}</td>
               <td class="cell-action">
                 <form class="inline-form" method="post" action="/admin/users/{{$u.ID}}/sessions/{{.ID}}/revoke" data-confirm="Revoke this session?">
@@ -79,11 +79,11 @@
         </div>
       </header>
       <div class="table-wrap">
-        <table>
+        <table class="data-table">
           <thead><tr><th>Event</th><th class="hide-sm">IP address</th><th>When</th></tr></thead>
           <tbody>
           {{range .Audit}}
-            <tr><td><code>{{.Type}}</code></td><td class="hide-sm mono">{{.IP}}</td><td class="num" title="{{date .CreatedAt}}">{{ago .CreatedAt}}</td></tr>
+            <tr><td><code>{{.Type}}</code></td><td class="hide-sm mono cell-ip cell-ellipsis" title="{{.IP}}">{{.IP}}</td><td class="num" title="{{date .CreatedAt}}">{{ago .CreatedAt}}</td></tr>
           {{else}}
             <tr>
               <td colspan="3">
@@ -155,8 +155,8 @@
           <dt>Roles</dt><dd>{{range $u.Roles}}<span class="tag tag-accent">{{.}}</span> {{else}}<span class="muted">No roles assigned</span>{{end}}</dd>
           <dt>Password</dt><dd>{{if $u.HasPassword}}Set{{else}}None (social sign-in only){{end}}</dd>
           <dt>Recovery codes</dt><dd class="num">{{if $u.MFAEnabled}}{{.RecoveryCodes}} unused{{else}}-{{end}}</dd>
-          <dt>Created</dt><dd class="num">{{date $u.CreatedAt}}</dd>
-          <dt>Last sign-in</dt><dd class="num">{{date $u.LastSignInAt}}</dd>
+          <dt>Created</dt><dd class="num nowrap">{{date $u.CreatedAt}}</dd>
+          <dt>Last sign-in</dt><dd class="num nowrap">{{date $u.LastSignInAt}}</dd>
           <dt>Linked providers</dt><dd>{{range .Identities}}<span class="tag">{{.Provider}}</span> {{else}}<span class="muted">None</span>{{end}}</dd>
         </dl>
       </div>

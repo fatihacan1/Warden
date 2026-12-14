@@ -7,69 +7,78 @@
   <a class="btn btn-primary" href="#create-user">Create user</a>
 </div>
 
-<div class="grid grid-main">
-  <div class="stack">
-    <form class="search" method="get" action="/admin/users" role="search">
-      <input type="search" name="q" value="{{.Query}}" placeholder="Search by email, name, or user ID" aria-label="Search users">
-      <button class="btn" type="submit">Search</button>
-    </form>
+<div class="stack">
+  <form class="search" method="get" action="/admin/users" role="search">
+    <input type="search" name="q" value="{{.Query}}" placeholder="Search by email, name, or user ID" aria-label="Search users">
+    <button class="btn" type="submit">Search</button>
+  </form>
 
-    <section class="panel">
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>User</th><th class="hide-sm">Name</th><th>Status</th><th class="hide-sm" title="Email language">Language</th><th class="hide-sm">Created</th><th class="hide-sm">Last sign-in</th></tr></thead>
-          <tbody>
-          {{$def := .Default}}
-          {{range .Users}}
-            <tr>
-              <td><a href="/admin/users/{{.ID}}">{{if .Email}}{{.Email}}{{else}}<span class="mono">{{.ID}}</span>{{end}}</a></td>
-              <td class="hide-sm">{{if .Name}}{{.Name}}{{else}}<span class="muted">-</span>{{end}}</td>
-              <td>
-                <div class="row">
-                  {{if .Disabled}}<span class="tag tag-err">Disabled</span>{{else}}<span class="tag tag-ok">Active</span>{{end}}
-                  {{if .EmailVerified}}<span class="tag tag-ok">Verified</span>{{else if .Email}}<span class="tag tag-warn">Unverified</span>{{end}}
-                  {{if .MFAEnabled}}<span class="tag">2FA on</span>{{end}}
-                  {{range .Roles}}<span class="tag tag-accent">{{.}}</span>{{end}}
-                </div>
-              </td>
-              <td class="hide-sm">{{if .Locale}}<span title="{{langName .Locale}}">{{flag .Locale}} {{.Locale}}</span>{{else}}<span class="muted" title="Instance default">{{flag $def}} default</span>{{end}}</td>
-              <td class="hide-sm num">{{date .CreatedAt}}</td>
-              <td class="hide-sm num">{{date .LastSignInAt}}</td>
-            </tr>
-          {{else}}
-            <tr>
-              <td colspan="6">
-                <div class="empty-state">
-                  {{if .Query}}
-                    <strong>No users match “{{.Query}}”</strong>
-                    <p>Try searching by a full or partial email address, display name, or exact user ID, or <a href="/admin/users">clear the search</a>.</p>
-                  {{else}}
-                    <strong>No user accounts yet</strong>
-                    <p>Create your first user with the form on the right, or wait for users to sign up through your app.</p>
-                  {{end}}
-                </div>
-              </td>
-            </tr>
-          {{end}}
-          </tbody>
-        </table>
-      </div>
-    </section>
+  <section class="panel">
+    <div class="table-wrap">
+      <table class="data-table users-table">
+        <thead>
+          <tr>
+            <th class="col-user">User</th>
+            <th class="col-name hide-sm">Name</th>
+            <th class="col-status">Status</th>
+            <th class="col-lang hide-md" title="Email language">Language</th>
+            <th class="col-date hide-md">Created</th>
+            <th class="col-date hide-sm">Last sign-in</th>
+            <th class="col-act"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+        {{$def := .Default}}
+        {{range .Users}}
+          <tr>
+            <td class="cell-user cell-ellipsis"><a href="/admin/users/{{.ID}}" title="{{if .Email}}{{.Email}}{{else}}{{.ID}}{{end}}">{{if .Email}}{{.Email}}{{else}}<span class="mono">{{.ID}}</span>{{end}}</a></td>
+            <td class="cell-name cell-ellipsis hide-sm" title="{{.Name}}">{{if .Name}}{{.Name}}{{else}}<span class="muted">-</span>{{end}}</td>
+            <td>
+              <div class="row">
+                {{if .Disabled}}<span class="tag tag-err">Disabled</span>{{else}}<span class="tag tag-ok">Active</span>{{end}}
+                {{if .EmailVerified}}<span class="tag tag-ok">Verified</span>{{else if .Email}}<span class="tag tag-warn">Unverified</span>{{end}}
+                {{if .MFAEnabled}}<span class="tag">2FA on</span>{{end}}
+                {{range .Roles}}<span class="tag tag-accent">{{.}}</span>{{end}}
+              </div>
+            </td>
+            <td class="hide-md">{{if .Locale}}<span title="{{langName .Locale}}">{{flag .Locale}} {{.Locale}}</span>{{else}}<span class="muted" title="Instance default">{{flag $def}} default</span>{{end}}</td>
+            <td class="hide-md num" title="{{date .CreatedAt}}">{{shortDate .CreatedAt}}</td>
+            <td class="hide-sm num" title="{{date .LastSignInAt}}">{{shortDate .LastSignInAt}}</td>
+            <td class="cell-action"><a class="btn btn-small" href="/admin/users/{{.ID}}">View</a></td>
+          </tr>
+        {{else}}
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                {{if .Query}}
+                  <strong>No users match “{{.Query}}”</strong>
+                  <p>Try searching by a full or partial email address, display name, or exact user ID, or <a href="/admin/users">clear the search</a>.</p>
+                {{else}}
+                  <strong>No user accounts yet</strong>
+                  <p>Create your first user with the form below, or wait for users to sign up through your app.</p>
+                {{end}}
+              </div>
+            </td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
 
-    {{if gt .Pages 1}}{{$q := .Query}}{{$cur := .Page}}
-    <nav class="pager" aria-label="Pages">
-      {{if .HasPrev}}<a class="btn btn-small" href="/admin/users?q={{$q}}&page={{sub .Page 1}}" rel="prev">Previous</a>{{else}}<span class="btn btn-small" aria-disabled="true">Previous</span>{{end}}
-      {{range .Window}}
-        {{if eq . 0}}<span class="muted">…</span>
-        {{else if eq . $cur}}<span class="btn btn-small pager-current" aria-current="page">{{.}}</span>
-        {{else}}<a class="btn btn-small" href="/admin/users?q={{$q}}&page={{.}}">{{.}}</a>{{end}}
-      {{end}}
-      {{if .HasNext}}<a class="btn btn-small" href="/admin/users?q={{$q}}&page={{add .Page 1}}" rel="next">Next</a>{{else}}<span class="btn btn-small" aria-disabled="true">Next</span>{{end}}
-    </nav>
+  {{if gt .Pages 1}}{{$q := .Query}}{{$cur := .Page}}
+  <nav class="pager" aria-label="Pages">
+    {{if .HasPrev}}<a class="btn btn-small" href="/admin/users?q={{$q}}&page={{sub .Page 1}}" rel="prev">Previous</a>{{else}}<span class="btn btn-small" aria-disabled="true">Previous</span>{{end}}
+    {{range .Window}}
+      {{if eq . 0}}<span class="muted">…</span>
+      {{else if eq . $cur}}<span class="btn btn-small pager-current" aria-current="page">{{.}}</span>
+      {{else}}<a class="btn btn-small" href="/admin/users?q={{$q}}&page={{.}}">{{.}}</a>{{end}}
     {{end}}
-  </div>
+    {{if .HasNext}}<a class="btn btn-small" href="/admin/users?q={{$q}}&page={{add .Page 1}}" rel="next">Next</a>{{else}}<span class="btn btn-small" aria-disabled="true">Next</span>{{end}}
+  </nav>
+  {{end}}
 
-  <section class="panel" id="create-user">
+  <section class="panel panel-create" id="create-user">
     <header>
       <div class="panel-head">
         <h2>Create user</h2>
@@ -103,5 +112,4 @@
       <button class="btn btn-primary" type="submit">Create user</button>
     </form>
   </section>
-</div>
 {{end}}{{end}}

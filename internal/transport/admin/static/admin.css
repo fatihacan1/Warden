@@ -194,9 +194,9 @@ code, .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere
 .skip-link:focus { top: 8px; }
 
 /* Page shell */
-.page { max-width: 1160px; margin: 0 auto; padding: 32px 24px 48px; }
+.page { max-width: 1280px; margin: 0 auto; padding: 32px 24px 48px; }
 .admin-shell { padding-left: 248px; }
-.admin-shell .page { max-width: 1240px; padding: 28px 36px 64px; }
+.admin-shell .page { max-width: 1520px; padding: 28px 36px 64px; }
 .page-context { color: var(--ink-3); font-size: 12.5px; margin: 0 0 20px; }
 .page-context span { margin: 0 6px; color: var(--line-strong); }
 .page h2[id] { scroll-margin-top: 28px; }
@@ -253,7 +253,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere
 .stack > * + * { margin-top: 20px; }
 .grid { display: grid; gap: 20px; align-items: start; }
 .grid > * { min-width: 0; }
-.grid-main { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); }
+.grid-main { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); }
 
 /* Stat strip */
 .stats {
@@ -272,7 +272,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere
 .stat dd { margin: 4px 0 0; font-size: 24px; line-height: 1.15; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 
 /* Tables */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th {
   position: relative;
@@ -290,6 +290,22 @@ tr:last-child td { border-bottom: 0; }
 @media (hover: hover) and (pointer: fine) {
   tbody tr:hover td { background: var(--canvas); }
 }
+
+.data-table th,
+.data-table td { white-space: nowrap; }
+.users-table { table-layout: auto; width: 100%; }
+.users-table .col-user { width: 42%; }
+.users-table .col-name { width: 18%; }
+.users-table .cell-user { max-width: clamp(220px, 28vw, 440px); }
+.users-table .cell-name { max-width: clamp(130px, 15vw, 220px); }
+.users-table .col-act { width: 1%; }
+.cell-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-ellipsis a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-ip { max-width: 160px; }
+.nowrap { white-space: nowrap; }
+.users-table .row { flex-wrap: nowrap; gap: 6px; }
+.ua-line { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-create { max-width: 560px; }
 .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; margin: 0; font-size: 13.5px; }
 .kv dt { color: var(--ink-3); font-weight: 500; }
 .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -717,9 +733,17 @@ pre.code-sample .tok-comment { color: var(--ink-3); font-style: italic; }
 .preview-panel:fullscreen .preview-frame { flex: 1; height: auto; min-height: 0; }
 
 /* Responsive breakpoints */
+@media (max-width: 1180px) {
+  .grid-main { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1080px) {
-  .grid-main, .grid-tokens, .editor, .code-pair { grid-template-columns: minmax(0, 1fr); }
+  .grid-tokens, .editor, .code-pair { grid-template-columns: minmax(0, 1fr); }
   .preview-frame { height: 70vh; min-height: 460px; }
+  .hide-md { display: none; }
+  .users-table .col-user { width: 46%; }
+  .users-table .col-name { width: 22%; }
+  .users-table .cell-user { max-width: clamp(190px, 32vw, 340px); }
+  .users-table .cell-name { max-width: 160px; }
 }
 @media (max-width: 960px) {
   .provider-grid { grid-template-columns: minmax(0, 1fr); }
@@ -743,6 +767,12 @@ pre.code-sample .tok-comment { color: var(--ink-3); font-style: italic; }
   .foot { padding: 16px; }
   h1 { font-size: 21px; }
   .hide-sm { display: none; }
+  .users-table .col-user { width: auto; }
+  .users-table .cell-user { max-width: 210px; }
+  .ua-line { max-width: 180px; }
+  .profile-header { padding: 16px; }
+  .avatar, .avatar-fallback { width: 40px; height: 40px; font-size: 14px; }
+  .profile-meta h1 { font-size: 17px; }
   .btn { min-height: 42px; }
   .btn-small { min-height: 36px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
